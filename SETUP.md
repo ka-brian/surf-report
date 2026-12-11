@@ -4,8 +4,8 @@ Every morning GitHub Actions runs `surf_report.py`, publishes the web page to
 GitHub Pages, and writes `summary.txt` (the text message). An iPhone Shortcut
 automation then fetches that text and sends it to the group chat.
 
-- Page: `https://<user>.github.io/surf-report/` (dated copies: `/2026-12-11.html`)
-- Text: `https://<user>.github.io/surf-report/summary.txt`
+- Page: `https://ka-brian.github.io/surf-report/` (dated copies: `/2026-12-11.html`)
+- Text: `https://ka-brian.github.io/surf-report/summary.txt`
 - Manual run: repo → Actions → Daily surf report → Run workflow
 
 ## One-time GitHub setup
@@ -15,7 +15,7 @@ Settings → Pages → Source: "Deploy from a branch" → `gh-pages` / `(root)` 
 ## iPhone Shortcut (Shortcuts app → Automation → + → Time of Day)
 1. Time: 6:30 AM, Daily. Choose **Run Immediately** (not "Run After Confirmation").
 2. New Blank Automation, then add these actions:
-   1. **Get Contents of URL**: `https://<user>.github.io/surf-report/summary.txt`
+   1. **Get Contents of URL**: `https://ka-brian.github.io/surf-report/summary.txt`
    2. **Get Text from Input** (input: Contents of URL)
    3. **Current Date**
    4. **Format Date**: Date Format = Custom, `EEE MMM d` (gives e.g. `Fri Dec 11`)
