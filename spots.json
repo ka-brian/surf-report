@@ -1,0 +1,204 @@
+{
+  "_help": "Heights in ft, wind in mph, directions in degrees the swell/wind comes FROM. Wind is classed by its angle to offshore_from: within 45 deg = offshore, 45-135 = cross-shore, beyond = onshore. Offshore: good up to offshore_good_mph, workable up to offshore_max_mph. Cross/onshore: good up to 60% of the max, workable up to the max. Under 5 mph is always fine. 'est surf' = swell height x period factor x exposure; tune 'exposure' so est surf matches the MIDDLE of Surfline's range (e.g. Surfline 8-12 -> 10). size.max_ft is a hard limit (no marginal buffer). tide_time_offset_min: minutes the spot's tide runs relative to tide_station (negative = earlier). Tides are computed from stations/<id>.json (NOAA harmonic constants); Waddell uses Monterey (Santa Cruz has no harmonics). Gusts never rule out an hour, but downgrade it to 'workable' when gusts reach gust_soft_mph or exceed the steady wind by gust_spread_mph. Fort Point offshore = SSW (shore along Marine Dr faces north). period: when the swell period is under short_below_s, surf bigger than short_max_ft counts as chaotic (fail); smaller short-period surf is workable but never a star. size.good_max_ft (optional): above this is workable but not a star. swell_dir_preferred is met if ANY swell of at least swell_dir_min_ft comes from that range. mixed_swell: when the second-biggest swell is at least min_ft and min_ratio of the biggest, from a direction more than min_angle away, the hour is workable but not a star. tide.min_ft / good_above_ft (optional): for spots that want more water; below min_ft fails, below good_above_ft is workable but not a star. wind_obs: NDBC station whose latest wind reading is shown next to today's forecast (a reality check; not used for scoring).",
+  "spots": [
+    {
+      "id": "nob",
+      "name": "North Ocean Beach",
+      "wind_point": [
+        37.772,
+        -122.511
+      ],
+      "marine_point": [
+        37.775,
+        -122.53
+      ],
+      "tide_station": "9414290",
+      "tide_time_offset_min": -35,
+      "msl_above_mllw_ft": 3.1,
+      "tide": {
+        "max_ft": 4.5,
+        "good_below_ft": 3.5,
+        "prefer": "falling"
+      },
+      "size": {
+        "min_ft": 2,
+        "max_ft": 8,
+        "exposure": 1.2,
+        "good_max_ft": 6
+      },
+      "swell_dir_preferred": null,
+      "wind": {
+        "offshore_from": 85,
+        "offshore_good_mph": 15,
+        "offshore_max_mph": 20,
+        "cross_max_mph": 12,
+        "onshore_max_mph": 10,
+        "gust_soft_mph": 25,
+        "gust_spread_mph": 12
+      },
+      "notes": "Prefers a dropping, lower tide; high tide bogs it down. Sensitive to period. Max ~7-9ft Surfline (8-10 is too big); comfortable up to ~5-7. Exposure calibrated 2026-12-07: 7ft@11s W = Surfline 8-12.",
+      "period": {
+        "short_below_s": 10,
+        "short_max_ft": 5
+      },
+      "mixed_swell": {
+        "min_ft": 2,
+        "min_ratio": 0.6,
+        "min_angle": 45
+      },
+      "wind_obs": {
+        "station": "46026",
+        "label": "SF buoy, 18nm out"
+      }
+    },
+    {
+      "id": "fp",
+      "name": "Fort Point",
+      "wind_point": [
+        37.81,
+        -122.477
+      ],
+      "marine_point": [
+        37.8,
+        -122.55
+      ],
+      "tide_station": "9414290",
+      "msl_above_mllw_ft": 3.1,
+      "tide": {
+        "max_ft": 3.0,
+        "good_below_ft": 2.0,
+        "prefer": null
+      },
+      "size": {
+        "min_ft": 2,
+        "max_ft": 6,
+        "exposure": 0.35
+      },
+      "swell_dir_preferred": null,
+      "wind": {
+        "offshore_from": 195,
+        "offshore_good_mph": 15,
+        "offshore_max_mph": 20,
+        "cross_max_mph": 14,
+        "onshore_max_mph": 12,
+        "gust_soft_mph": 25,
+        "gust_spread_mph": 12
+      },
+      "notes": "Left point. Needs a big swell wrapping in from OB, tide under ~2 ft ideal, up to ~3 ft workable, decent wind. Period matters less.",
+      "mixed_swell": {
+        "min_ft": 2,
+        "min_ratio": 0.6,
+        "min_angle": 45
+      },
+      "wind_obs": {
+        "station": "FTPC1",
+        "label": "Fort Point sensor",
+        "at_spot": true
+      }
+    },
+    {
+      "id": "waddell",
+      "name": "Waddell Creek",
+      "wind_point": [
+        37.097,
+        -122.278
+      ],
+      "marine_point": [
+        37.09,
+        -122.3
+      ],
+      "tide_station": "9413450",
+      "msl_above_mllw_ft": 2.9,
+      "tide": {
+        "max_ft": 4.0,
+        "good_below_ft": 2.5,
+        "prefer": null
+      },
+      "size": {
+        "min_ft": 2,
+        "max_ft": 6,
+        "exposure": 0.9
+      },
+      "swell_dir_preferred": [
+        160,
+        240
+      ],
+      "wind": {
+        "offshore_from": 45,
+        "offshore_good_mph": 15,
+        "offshore_max_mph": 20,
+        "cross_max_mph": 14,
+        "onshore_max_mph": 12,
+        "gust_soft_mph": 25,
+        "gust_spread_mph": 12
+      },
+      "notes": "Left point. Generally wants south swell and a lower tide.",
+      "period": {
+        "short_below_s": 10,
+        "short_max_ft": 5
+      },
+      "mixed_swell": {
+        "min_ft": 2,
+        "min_ratio": 0.6,
+        "min_angle": 45
+      },
+      "swell_dir_min_ft": 2,
+      "wind_obs": {
+        "station": "46012",
+        "label": "Half Moon Bay buoy"
+      }
+    },
+    {
+      "id": "bolinas",
+      "name": "Bolinas",
+      "wind_point": [
+        37.906,
+        -122.684
+      ],
+      "marine_point": [
+        37.88,
+        -122.7
+      ],
+      "tide_station": "9414290",
+      "tide_time_offset_min": -35,
+      "msl_above_mllw_ft": 3.1,
+      "tide": {
+        "min_ft": 2.5,
+        "good_above_ft": 3.5,
+        "max_ft": 7.0,
+        "good_below_ft": null,
+        "prefer": null
+      },
+      "size": {
+        "min_ft": 2,
+        "max_ft": 7,
+        "exposure": 0.45,
+        "good_max_ft": 6
+      },
+      "swell_dir_preferred": [
+        160,
+        250
+      ],
+      "wind": {
+        "offshore_from": 20,
+        "offshore_good_mph": 15,
+        "offshore_max_mph": 20,
+        "cross_max_mph": 14,
+        "onshore_max_mph": 10,
+        "gust_soft_mph": 25,
+        "gust_spread_mph": 12
+      },
+      "notes": "Wants S/SW swell (big NW works too), medium-high tide, N/NE wind (handles NW). Waist-high to overhead. Exposure calibrated 2026-12-10: 7ft@12s WNW = Surfline 3-4+.",
+      "mixed_swell": {
+        "min_ft": 2,
+        "min_ratio": 0.6,
+        "min_angle": 45
+      },
+      "swell_dir_min_ft": 1.5,
+      "wind_obs": {
+        "station": "46026",
+        "label": "SF buoy, 18nm out"
+      }
+    }
+  ]
+}

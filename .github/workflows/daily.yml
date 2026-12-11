@@ -1,0 +1,50 @@
+name: Daily surf report
+
+on:
+  schedule:
+    # 12:17 UTC = 4:17am PST / 5:17am PDT. GitHub can start scheduled runs late,
+    # so this leaves slack before the phone Shortcut sends the text (6:30am).
+    - cron: "17 12 * * *"
+  workflow_dispatch:   # "Run workflow" button for manual runs
+
+permissions:
+  contents: write      # push the web page to the gh-pages branch
+
+concurrency:
+  group: daily-report
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TZ: America/Los_Angeles   # report dates/times are local, not UTC
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Build report
+        run: |
+          python surf_report.py --no-notify --no-pdf --site site \
+            --site-url "https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/"
+
+      - name: Publish to gh-pages
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin gh-pages >/dev/null; then
+            git fetch --depth 1 origin gh-pages
+            git worktree add --detach pages FETCH_HEAD
+          else
+            git worktree add --orphan -b gh-pages pages
+          fi
+          cp site/* pages/          # index.html + summary.txt replaced; dated pages accumulate
+          touch pages/.nojekyll
+          cd pages
+          git add -A
+          git commit -q -m "Report $(date +%F)" || echo "nothing changed"
+          git push origin HEAD:gh-pages

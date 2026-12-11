@@ -1,0 +1,610 @@
+#!/usr/bin/env python3
+"""Daily surf window report.
+
+Pulls swell (Open-Meteo Marine), wind + sunrise/sunset (Open-Meteo), and tide
+(computed offline from NOAA harmonic constants in stations/), scores each daylight
+hour per spot against spots.json, prints/saves a summary, renders a PDF\n(render.py), and sends a macOS notification.
+
+Usage: python3 surf_report.py [--days 2] [--no-notify] [--detail] [--no-pdf] [--open]
+"""
+import argparse
+import json
+import math
+import subprocess
+import time
+import urllib.parse
+import urllib.request
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+HERE = Path(__file__).resolve().parent
+TZ = "America/Los_Angeles"
+
+
+# ---------------------------------------------------------------- fetching
+def get_json(url, params, timeout=25, tries=5):
+    full = url + "?" + urllib.parse.urlencode(params)
+    last = None
+    for i in range(tries):
+        try:
+            req = urllib.request.Request(full, headers={"User-Agent": "surf-report/0.1"})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.loads(r.read().decode())
+        except Exception as e:  # noqa: BLE001
+            last = e
+            if i < tries - 1:
+                time.sleep((5, 15, 30, 60)[min(i, 3)])  # ride out Wi-Fi reconnecting after wake
+    raise RuntimeError(f"fetch failed: {url} ({last})")
+
+
+def fetch_marine(lat, lon, days):
+    d = get_json("https://marine-api.open-meteo.com/v1/marine", {
+        "latitude": lat, "longitude": lon, "timezone": TZ, "forecast_days": days,
+        "length_unit": "imperial",
+        "hourly": ",".join([
+            "swell_wave_height", "swell_wave_period", "swell_wave_direction",
+            "secondary_swell_wave_height", "secondary_swell_wave_period",
+            "secondary_swell_wave_direction", "sea_level_height_msl",
+            "wind_wave_height", "wind_wave_period", "wind_wave_direction",
+        ]),
+    })
+    return d["hourly"]
+
+
+def fetch_wind(lat, lon, days):
+    d = get_json("https://api.open-meteo.com/v1/forecast", {
+        "latitude": lat, "longitude": lon, "timezone": TZ, "forecast_days": days,
+        "wind_speed_unit": "mph", "temperature_unit": "fahrenheit",
+        "hourly": "wind_speed_10m,wind_direction_10m,wind_gusts_10m,"
+                  "temperature_2m,cloud_cover,precipitation_probability,weather_code",
+        "daily": "sunrise,sunset",
+    })
+    h = d["hourly"]
+    try:
+        h = _pick_wind_models(h, lat, lon, days)
+    except Exception as e:  # noqa: BLE001  (keep Open-Meteo's default model)
+        print(f"wind model blend unavailable, using default: {e}")
+    return h, d["daily"]
+
+
+# Same-day wind: HRRR-led (best short-range). Later days: average of three models,
+# which scored better a day ahead against the Fort Point sensor and SF/HMB buoys.
+TODAY_MODEL = "gfs_seamless"
+BLEND_MODELS = ("gfs_seamless", "ecmwf_ifs025", "ncep_nbm_conus")
+WIND_SOURCE = "wind: HRRR today, HRRR+ECMWF+NBM average after"
+
+
+def _pick_wind_models(h, lat, lon, days):
+    d = get_json("https://api.open-meteo.com/v1/forecast", {
+        "latitude": lat, "longitude": lon, "timezone": TZ, "forecast_days": days,
+        "wind_speed_unit": "mph", "models": ",".join(BLEND_MODELS),
+        "hourly": "wind_speed_10m,wind_direction_10m,wind_gusts_10m",
+    })["hourly"]
+    idx = {t: i for i, t in enumerate(d["time"])}
+    today = date.today().isoformat()
+    out = {k: list(v) for k, v in h.items()}
+    for j, t in enumerate(h["time"]):
+        i = idx.get(t)
+        if i is None:
+            continue
+        models = (TODAY_MODEL,) if t[:10] == today else BLEND_MODELS
+        vals = [(d[f"wind_speed_10m_{m}"][i], d[f"wind_direction_10m_{m}"][i], d[f"wind_gusts_10m_{m}"][i])
+                for m in models]
+        vals = [v for v in vals if v[0] is not None and v[1] is not None]
+        if not vals:
+            continue
+        out["wind_speed_10m"][j] = sum(v[0] for v in vals) / len(vals)
+        u = sum(v[0] * math.sin(math.radians(v[1])) for v in vals)
+        w = sum(v[0] * math.cos(math.radians(v[1])) for v in vals)
+        out["wind_direction_10m"][j] = math.degrees(math.atan2(u, w)) % 360
+        gusts = [v[2] for v in vals if v[2] is not None]
+        if gusts:
+            out["wind_gusts_10m"][j] = sum(gusts) / len(gusts)
+    return out
+
+
+def fetch_obs(station):
+    """Latest NDBC wind reading -> (local datetime, mph, dir, gust mph or None), or None."""
+    full = f"https://www.ndbc.noaa.gov/data/realtime2/{station}.txt"
+    req = urllib.request.Request(full, headers={"User-Agent": "surf-report/0.1"})
+    with urllib.request.urlopen(req, timeout=25) as r:
+        rows = r.read().decode().splitlines()[2:]
+    for ln in rows:
+        f = ln.split()
+        if len(f) > 7 and f[5] != "MM" and f[6] != "MM":
+            t = datetime(*map(int, f[:5]), tzinfo=timezone.utc).astimezone(ZoneInfo(TZ)).replace(tzinfo=None)
+            gust = float(f[7]) * 2.23694 if f[7] != "MM" else None
+            return t, float(f[6]) * 2.23694, float(f[5]), gust
+    return None
+
+
+def make_tide_fn(spot):
+    """Return f(naive local datetime) -> tide ft MLLW for this spot.
+    Computed offline from NOAA harmonic constants; tide_time_offset_min shifts
+    the reference station's curve (negative = tide happens earlier at the spot)."""
+    from zoneinfo import ZoneInfo
+    from tides import Station
+    st, la = Station(spot["tide_station"]), ZoneInfo(TZ)
+    off = timedelta(minutes=spot.get("tide_time_offset_min", 0))
+    return lambda dt: st.height((dt - off).replace(tzinfo=la))
+
+
+# ---------------------------------------------------------------- scoring
+def in_arc(deg, arc):
+    lo, hi = arc
+    return lo <= deg <= hi if lo <= hi else (deg >= lo or deg <= hi)
+
+
+def period_factor(p):
+    # rough: longer period -> bigger breaking face relative to deep-water height
+    return max(0.7, min(1.6, 0.4 + 0.07 * p))
+
+
+def est_surf(h1, p1, h2, p2, exposure):
+    parts = []
+    for h, p in ((h1, p1), (h2, p2)):
+        if h and p:
+            parts.append((h * period_factor(p)) ** 2)
+    return math.sqrt(sum(parts)) * exposure if parts else 0.0
+
+
+def ang_diff(a, b):
+    return abs((a - b + 180) % 360 - 180)
+
+
+def wind_class(spot, wind_dir):
+    """offshore / cross / onshore, by angle from the spot's offshore direction."""
+    d = abs((wind_dir - spot["wind"]["offshore_from"] + 180) % 360 - 180)
+    return "offshore" if d <= 45 else "cross" if d <= 135 else "onshore"
+
+
+BUFFER = 0.10  # within 10% past a limit = "marginal" (workable, never ★) instead of a fail
+STEP_MIN = 15  # scoring resolution
+MIN_WINDOW_MIN = 45  # ignore windows shorter than this
+
+
+def check_max(val, lim):
+    return "pass" if val <= lim else "marginal" if val <= lim * (1 + BUFFER) else "fail"
+
+
+def check_min(val, lim):
+    return "pass" if val >= lim else "marginal" if val >= lim * (1 - BUFFER) else "fail"
+
+
+def wind_check(spot, speed, wind_dir):
+    """-> (class, 'good'|'ok'|'marginal'|'bad')"""
+    w, c = spot["wind"], wind_class(spot, wind_dir)
+    if speed < 5:
+        return c, "good"
+    if c == "offshore":
+        good, lim = w["offshore_good_mph"], w["offshore_max_mph"]
+    else:
+        lim = w["cross_max_mph"] if c == "cross" else w["onshore_max_mph"]
+        good = lim * 0.6
+    if speed <= good:
+        return c, "good"
+    return c, {"pass": "ok", "marginal": "marginal", "fail": "bad"}[check_max(speed, lim)]
+
+
+def score_hour(spot, h):
+    """Return (status, fails, misses). status in {'good','ok','no'}."""
+    fails, misses = [], []
+    t, sz = spot["tide"], spot["size"]
+
+    r = check_max(h["tide"], t["max_ft"])
+    if r == "fail":
+        fails.append("tide")
+    elif r == "marginal":
+        misses.append("tide marginal")
+    elif t.get("good_below_ft") is not None and h["tide"] > t["good_below_ft"]:
+        misses.append("tide a bit high")
+    if t.get("min_ft") is not None:
+        r = check_min(h["tide"], t["min_ft"])
+        if r == "fail":
+            fails.append("tide low")
+        elif r == "marginal":
+            misses.append("tide marginal")
+        elif t.get("good_above_ft") is not None and h["tide"] < t["good_above_ft"]:
+            misses.append("tide a bit low")
+    if t.get("prefer") == "falling" and not h["falling"]:
+        misses.append("rising tide")
+
+    # size max is a hard limit (safety): no marginal buffer
+    big = "pass" if h["surf"] <= sz["max_ft"] else "fail"
+    for r, tag in ((check_min(h["surf"], sz["min_ft"]), "small"), (big, "big")):
+        if r == "fail":
+            fails.append(tag)
+        elif r == "marginal":
+            misses.append(f"{tag} (marginal)")
+    if sz.get("good_max_ft") and sz["good_max_ft"] < h["surf"] <= sz["max_ft"]:
+        misses.append("on the big side")
+
+    per = spot.get("period")
+    if per and h["swell_p"] and h["swell_p"] < per["short_below_s"]:
+        r = check_max(h["surf"], per["short_max_ft"])
+        if r == "fail":
+            fails.append("chaotic")
+        elif r == "marginal":
+            misses.append("short period, chaotic (marginal)")
+        else:
+            misses.append("short period")
+
+    wclass, wverdict = wind_check(spot, h["wind"], h["wind_dir"])
+    h["wind_class"] = wclass
+    if wverdict == "bad":
+        fails.append("wind")
+    elif wverdict == "marginal":
+        misses.append(f"{wclass} wind marginal")
+    elif wverdict == "ok":
+        misses.append(f"{wclass} wind")
+    w, g = spot["wind"], h.get("gust") or 0
+    if g >= w.get("gust_soft_mph", 99) or g - h["wind"] >= w.get("gust_spread_mph", 99):
+        misses.append("gusty")
+
+    pref = spot.get("swell_dir_preferred")
+    if pref and not any(in_arc(sw["dir"], pref) and sw["h"] >= spot.get("swell_dir_min_ft", 2)
+                        for sw in h["swells"]):
+        misses.append("no swell from the preferred direction")
+
+    mx = spot.get("mixed_swell")
+    sws = sorted(h["swells"], key=lambda sw: -sw["h"])
+    if mx and len(sws) >= 2:
+        a, b = sws[0], sws[1]
+        if (b["h"] >= mx["min_ft"] and b["h"] >= a["h"] * mx["min_ratio"]
+                and ang_diff(a["dir"], b["dir"]) > mx["min_angle"]):
+            misses.append("mixed swell")
+
+    # the buffer forgives one borderline condition, not several at once
+    if sum("marginal" in m for m in misses) >= 2:
+        fails.append("several marginal")
+    if fails:
+        return "no", fails, misses
+    return ("good" if not misses else "ok"), fails, misses
+
+
+def build_hours(spot, days):
+    """Records every STEP_MIN minutes for the forecast range. Daylight ones get a status."""
+    m = fetch_marine(*spot["marine_point"], days)
+    wh, daily = fetch_wind(*spot["wind_point"], days)
+
+    tide_src = "NOAA harmonic constants (computed locally)"
+    try:
+        tide_fn = make_tide_fn(spot)
+        tide_fn(datetime.now())
+    except Exception:  # noqa: BLE001
+        tide_src = "Open-Meteo model (station file missing; tides may be off ~1ft)"
+        off = spot["msl_above_mllw_ft"]
+        om = {datetime.fromisoformat(t): v + off
+              for t, v in zip(m["time"], m["sea_level_height_msl"]) if v is not None}
+
+        def tide_fn(dt):
+            a = dt.replace(minute=0, second=0, microsecond=0)
+            b = a + timedelta(hours=1)
+            va, vb = om.get(a), om.get(b, om.get(a))
+            return va + (vb - va) * dt.minute / 60
+
+    wx = {t: i for i, t in enumerate(wh["time"])}
+    sun = {sr[:10]: (datetime.fromisoformat(sr), datetime.fromisoformat(ss))
+           for sr, ss in zip(daily["sunrise"], daily["sunset"])}
+
+    # hourly source values, interpolated to STEP_MIN steps
+    mi = {datetime.fromisoformat(t): i for i, t in enumerate(m["time"])
+          if m["swell_wave_height"][i] is not None}
+    wi = {datetime.fromisoformat(t): j for j, t in enumerate(wh["time"])}
+
+    def lerp(a, b, f):
+        return a + (b - a) * f if a is not None and b is not None else a
+
+    def alerp(a, b, f):  # angles, shortest way round
+        if a is None or b is None:
+            return a
+        return (a + ((b - a + 180) % 360 - 180) * f) % 360
+
+    hours = []
+    for hr in sorted(set(mi) & set(wi)):
+        nxt = hr + timedelta(hours=1)
+        i, j = mi[hr], wi[hr]
+        i2, j2 = mi.get(nxt, i), wi.get(nxt, j)
+        sr, ss = sun[hr.date().isoformat()]
+        for k in range(0, 60, STEP_MIN):
+            f, t = k / 60, hr + timedelta(minutes=k)
+            sw = {key: lerp(m[key][i], m[key][i2], f) for key in (
+                "swell_wave_height", "swell_wave_period",
+                "secondary_swell_wave_height", "secondary_swell_wave_period")}
+            swells = []
+            for pre in ("", "secondary_"):
+                sh, sp_ = (lerp(m[f"{pre}swell_wave_{k}"][i], m[f"{pre}swell_wave_{k}"][i2], f)
+                           for k in ("height", "period"))
+                sd = alerp(m[f"{pre}swell_wave_direction"][i], m[f"{pre}swell_wave_direction"][i2], f)
+                if sh and sp_ and sd is not None:
+                    swells.append({"h": sh, "p": sp_, "dir": sd})
+            ww = {k: lerp(m[f"wind_wave_{k}"][i], m[f"wind_wave_{k}"][i2], f) for k in ("height", "period")}
+            ww["dir"] = alerp(m["wind_wave_direction"][i], m["wind_wave_direction"][i2], f)
+            tide = tide_fn(t)
+            h = {
+                "swells": swells, "wind_wave": ww,
+                "time": t, "tide": tide, "falling": tide_fn(t + timedelta(minutes=15)) < tide,
+                "surf": est_surf(sw["swell_wave_height"], sw["swell_wave_period"],
+                                 sw["secondary_swell_wave_height"], sw["secondary_swell_wave_period"],
+                                 spot["size"]["exposure"]),
+                "swell_h": sw["swell_wave_height"], "swell_p": sw["swell_wave_period"],
+                "swell_dir": alerp(m["swell_wave_direction"][i], m["swell_wave_direction"][i2], f) or 0,
+                "wind": lerp(wh["wind_speed_10m"][j], wh["wind_speed_10m"][j2], f),
+                "wind_dir": alerp(wh["wind_direction_10m"][j], wh["wind_direction_10m"][j2], f),
+                "gust": lerp(wh["wind_gusts_10m"][j], wh["wind_gusts_10m"][j2], f),
+                "temp": wh["temperature_2m"][j], "cloud": wh["cloud_cover"][j],
+                "rain": wh["precipitation_probability"][j], "wcode": wh["weather_code"][j],
+                # surfable: first light (~45 min before sunrise) until sunset
+                "daylight": sr - timedelta(minutes=45) <= t < ss,
+            }
+            h["status"], h["fails"], h["misses"] = score_hour(spot, h) if h["daylight"] else ("dark", [], [])
+            hours.append(h)
+    return {"hours": hours, "tide_src": tide_src, "sun": sun, "tide_fn": tide_fn}
+
+
+# ---------------------------------------------------------------- summarizing
+def fmt_hr(dt):
+    h = dt.hour % 12 or 12
+    mm = f":{dt.minute:02d}" if dt.minute else ""
+    return f"{h}{mm}{'a' if dt.hour < 12 else 'p'}"
+
+
+def windows(hours):
+    out, cur = [], []
+    for h in hours:
+        if h["status"] != "no":
+            cur.append(h)
+        elif cur:
+            out.append(cur)
+            cur = []
+    if cur:
+        out.append(cur)
+    return [w for w in out if len(w) * STEP_MIN >= MIN_WINDOW_MIN]
+
+
+def rng(vals):
+    lo, hi = round(min(vals)), round(max(vals))
+    return f"{lo}" if lo == hi else f"{lo}-{hi}"
+
+
+def compass(deg):
+    return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][int((deg + 22.5) // 45) % 8]
+
+
+def describe_day(spot, hours):
+    wins = windows(hours)
+    if wins:
+        parts = []
+        for w in wins:
+            good = sum(h["status"] == "good" for h in w) >= len(w) / 2
+            end = w[-1]["time"] + timedelta(minutes=STEP_MIN)
+            sizes = [h["surf"] for h in w]
+            tides = [h["tide"] for h in w]
+            h0 = w[0]
+            parts.append(
+                f"{fmt_hr(w[0]['time'])}–{fmt_hr(end)}{' ★' if good else ''} "
+                f"(~{rng(sizes)}ft, {h0['swell_p']:.0f}s {compass(h0['swell_dir'])}, "
+                f"tide {tides[0]:.1f}→{tides[-1]:.1f}ft, wind {h0['wind']:.0f}mph {h0['wind_class']})")
+        return True, "; ".join(parts)
+
+    # no window: explain the main blocker
+    if all("tide low" in h["fails"] for h in hours):
+        hi = max(hours, key=lambda h: h["tide"])
+        return False, (f"tide never gets above {spot['tide']['min_ft']}ft in daylight "
+                       f"(highest {hi['tide']:.1f}ft at {fmt_hr(hi['time'])})")
+    if all("tide" in h["fails"] for h in hours):
+        lo = min(hours, key=lambda h: h["tide"])
+        return False, (f"tide never drops below {spot['tide']['max_ft']}ft in daylight "
+                       f"(lowest {lo['tide']:.1f}ft at {fmt_hr(lo['time'])})")
+    sizes = [h["surf"] for h in hours]
+    if all("big" in h["fails"] for h in hours):
+        return False, f"too big (est {rng(sizes)}ft)"
+    if all("small" in h["fails"] for h in hours):
+        return False, f"too small (est {max(sizes):.1f}ft max)"
+    if all("chaotic" in h["fails"] or "big" in h["fails"] for h in hours) and any("chaotic" in h["fails"] for h in hours):
+        per = spot["period"]
+        return False, (f"too big for the short period (est {rng(sizes)}ft at "
+                       f"{min(h['swell_p'] for h in hours):.0f}-{max(h['swell_p'] for h in hours):.0f}s, "
+                       f"limit {per['short_max_ft']}ft under {per['short_below_s']}s)")
+    if all("wind" in h["fails"] for h in hours):
+        return False, f"blown out all day ({min(h['wind'] for h in hours):.0f}+ mph)"
+    return False, blocker_timeline(hours)
+
+
+BLOCKER_ORDER = ["tide", "tide low", "chaotic", "big", "small", "wind", "several marginal"]
+
+
+def blocker_timeline(hours):
+    """e.g. 'tide too high (5.9-4.6ft) until 8:45a, then too windy (14-21mph onshore/cross)'"""
+    def main(h):
+        return next((b for b in BLOCKER_ORDER if b in h["fails"]), "ok")
+
+    segs = []
+    for h in hours:
+        b = main(h)
+        if segs and segs[-1][0] == b:
+            segs[-1][1].append(h)
+        else:
+            segs.append((b, [h]))
+    # fold very short segments (<45 min) into their neighbour to keep it readable
+    merged = []
+    for b, hs in segs:
+        if merged and len(hs) * STEP_MIN < 45:
+            merged[-1][1].extend(hs)
+        else:
+            merged.append((b, list(hs)))
+
+    def describe(b, hs):
+        if b == "tide":
+            return f"tide too high ({max(h['tide'] for h in hs):.1f}-{min(h['tide'] for h in hs):.1f}ft)"
+        if b == "tide low":
+            return f"tide too low ({rng([h['tide'] for h in hs])}ft)"
+        if b == "wind":
+            classes = "/".join(sorted({h["wind_class"] for h in hs}))
+            return f"too windy ({rng([h['wind'] for h in hs])}mph {classes})"
+        if b == "chaotic":
+            return f"too big for the short period (~{rng([h['surf'] for h in hs])}ft, {rng([h['swell_p'] for h in hs])}s)"
+        if b == "big":
+            return f"too big (~{rng([h['surf'] for h in hs])}ft)"
+        if b == "small":
+            return f"too small (~{max(h['surf'] for h in hs):.1f}ft)"
+        if b == "several marginal":
+            return "several conditions borderline"
+        return "workable, but too briefly"
+
+    parts = []
+    for k, (b, hs) in enumerate(merged):
+        txt = describe(b, hs)
+        if len(merged) > 1:
+            if k == 0:
+                txt += f" until {fmt_hr(hs[-1]['time'] + timedelta(minutes=STEP_MIN))}"
+            else:
+                txt = "then " + txt
+        parts.append(txt)
+    return ", ".join(parts)
+
+
+def text_message(per_day, today, url=""):
+    """Group-text version. The first line carries the date ('Fri Dec 11'), which the
+    phone Shortcut checks so a stale report never gets sent."""
+    def windows_only(text):  # "6:30a–9a (~8ft, ...); 1:15p–3p (...)" -> "6:30a–9a, 1:15p–3p"
+        return ", ".join(seg.split(" (")[0] for seg in text.split("; "))
+
+    lines = [f"🏄 Surf · {today:%a %b %-d}"]
+    for name, ok, text in per_day.get(today, []):
+        lines.append(f"{'✅' if ok else '—'} {name}: {text}")
+    tmrw = today + timedelta(days=1)
+    if tmrw in per_day:
+        good = [f"{n} {windows_only(t)}" for n, ok, t in per_day[tmrw] if ok]
+        lines.append(f"{tmrw:%a}: " + (" · ".join(good) if good else "nothing workable"))
+    if url:
+        lines.append(f"Charts: {url}")
+    return "\n".join(lines)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--days", type=int, default=2)
+    ap.add_argument("--no-notify", action="store_true")
+    ap.add_argument("--detail", action="store_true", help="print hour-by-hour table")
+    ap.add_argument("--no-pdf", action="store_true")
+    ap.add_argument("--open", action="store_true", help="open the PDF when done")
+    ap.add_argument("--site", metavar="DIR", help="also write the web page + summary.txt here")
+    ap.add_argument("--site-url", default="", help="public URL of the web page, put in summary.txt")
+    args = ap.parse_args()
+
+    cfg = json.loads((HERE / "spots.json").read_text())
+    today = date.today()
+    per_day = {}   # day -> list of (spot name, has_window, text)
+    tide_srcs, detail = set(), []
+
+    pdf_days = {}  # day -> list of (spot, day_hours, verdict_ok, verdict_text, data)
+    for spot in cfg["spots"]:
+        try:
+            data = build_hours(spot, args.days)
+        except Exception as e:  # noqa: BLE001
+            for d in range(args.days):
+                per_day.setdefault(today + timedelta(days=d), []).append(
+                    (spot["name"], False, f"forecast unavailable ({e})"))
+            continue
+        tide_srcs.add(data["tide_src"])
+        by_day = {}
+        for h in data["hours"]:
+            by_day.setdefault(h["time"].date(), []).append(h)
+        for d, all_hs in sorted(by_day.items()):
+            hs = [h for h in all_hs if h["daylight"]]
+            if not hs:
+                continue
+            ok, text = describe_day(spot, hs)
+            per_day.setdefault(d, []).append((spot["name"], ok, text))
+            pdf_days.setdefault(d, []).append((spot, all_hs, ok, text, data))
+            if args.detail:
+                detail.append(f"\n{spot['name']} {d:%a %b %-d}")
+                for h in hs:
+                    if h["time"].minute:
+                        continue
+                    detail.append(
+                        f"  {fmt_hr(h['time']):>4} {h['status']:<4} surf~{h['surf']:.1f} "
+                        f"swell {h['swell_h']:.1f}ft@{h['swell_p']:.0f}s {h['swell_dir']:.0f}° "
+                        f"tide {h['tide']:.1f}{'↓' if h['falling'] else '↑'} "
+                        f"wind {h['wind']:.0f}mph {h['wind_dir']:.0f}° {wind_class(spot, h['wind_dir'])} "
+                        f"{','.join(h['fails'] + h['misses'])}")
+
+    # measured wind right now. Only sensors at the spot get a forecast comparison;
+    # buoys are miles offshore, so they're shown as open-ocean context.
+    obs_lines, seen = [], {}
+    for spot, all_hs, *_ in pdf_days.get(today, []):
+        ob_cfg = spot.get("wind_obs")
+        if ob_cfg:
+            seen.setdefault(ob_cfg["station"], (ob_cfg, []))[1].append((spot, all_hs))
+    for st, (ob_cfg, spots_) in seen.items():
+        try:
+            ob = fetch_obs(st)
+        except Exception:  # noqa: BLE001
+            ob = None
+        if not ob or datetime.now() - ob[0] > timedelta(hours=3):
+            obs_lines.append(f"{ob_cfg['label']}: not reporting")
+            continue
+        t, mph, wd, gust = ob
+        g = f" (gusts {gust:.0f})" if gust and gust - mph >= 5 else ""
+        line = f"{ob_cfg['label']}: {mph:.0f}mph {compass(wd)}{g} at {fmt_hr(t)}"
+        if ob_cfg.get("at_spot"):
+            spot, all_hs = spots_[0]
+            near = min(all_hs, key=lambda h: abs(h["time"] - t))
+            line += (f" = {wind_class(spot, wd)} (forecast said {near['wind']:.0f}mph "
+                     f"{compass(near['wind_dir'])})")
+        else:
+            line += f" (open ocean, for {' & '.join(sp['name'] for sp, _ in spots_)})"
+        obs_lines.append(line)
+
+    lines = []
+    for d in sorted(per_day):
+        label = "Today" if d == today else d.strftime("%a")
+        lines.append(f"{label} {d:%b %-d}")
+        for name, ok, text in per_day[d]:
+            lines.append(f"  {'✅' if ok else '—'} {name}: {text}")
+        if d == today and obs_lines:
+            lines.append("  Wind measured now:")
+            lines.extend(f"    {o}" for o in obs_lines)
+        lines.append("")
+    lines.append(f"Tide source: {', '.join(sorted(tide_srcs)) or 'n/a'}. ★ = all preferences met. "
+                 "Sizes are rough estimates; calibrate exposure in spots.json against Surfline.")
+    report = "\n".join(lines + detail)
+    print(report)
+
+    out = HERE / "reports"
+    out.mkdir(exist_ok=True)
+    (out / f"{today}.txt").write_text(report + "\n")
+
+    pdf = None
+    if not args.no_pdf:
+        from render import render_pdf
+        try:
+            pdf = render_pdf(pdf_days, today, out / f"{today}.pdf", sorted(tide_srcs), obs_lines)
+            print(f"\nPDF: {pdf}")
+        except Exception as e:  # noqa: BLE001
+            print(f"\nPDF render failed: {e}")
+    if args.site:
+        from render import render_site
+        msg = text_message(per_day, today, args.site_url)
+        render_site(pdf_days, today, sorted(tide_srcs), obs_lines, msg, args.site)
+        print(f"\nSite: {args.site}\n--- text message ---\n{msg}")
+
+    if pdf and args.open:
+        subprocess.run(["open", str(pdf)], check=False)
+
+    if not args.no_notify:
+        todays = per_day.get(today, [])
+        short = " · ".join(
+            f"{n.split()[0] if n != 'North Ocean Beach' else 'NOB'} "
+            f"{t.split(' (')[0].split(';')[0] if ok else '✗'}" for n, ok, t in todays)
+        subprocess.run(["osascript", "-e",
+                        'on run argv\ndisplay notification (item 1 of argv) with title "Surf today" '
+                        'subtitle (item 2 of argv)\nend run', short,
+                        f"PDF in ~/surf-report/reports" if pdf else ""],
+                       check=False)
+
+
+if __name__ == "__main__":
+    main()
