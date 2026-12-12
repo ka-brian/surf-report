@@ -209,6 +209,8 @@ def score_hour(spot, h):
             misses.append("tide a bit low")
     if t.get("prefer") == "falling" and not h["falling"]:
         misses.append("rising tide")
+    elif t.get("prefer") == "rising" and h["falling"]:
+        misses.append("falling tide")
 
     # size max is a hard limit (safety): no marginal buffer
     big = "pass" if h["surf"] <= sz["max_ft"] else "fail"
