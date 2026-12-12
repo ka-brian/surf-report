@@ -494,6 +494,69 @@ def blocker_timeline(hours):
     return ", ".join(parts)
 
 
+# ---------------------------------------------------------------- crowds
+def _nth_weekday(y, m, wd, n):  # n-th weekday (Mon=0) of a month; n=-1 for the last
+    if n > 0:
+        d = date(y, m, 1)
+        return d + timedelta(days=(wd - d.weekday()) % 7 + 7 * (n - 1))
+    d = date(y + (m == 12), m % 12 + 1, 1) - timedelta(days=1)
+    return d - timedelta(days=(d.weekday() - wd) % 7)
+
+
+def holidays(y):
+    """US federal holidays (observed dates) plus the day after Thanksgiving."""
+    def observed(d):
+        return d - timedelta(days=1) if d.weekday() == 5 else d + timedelta(days=1) if d.weekday() == 6 else d
+    thanks = _nth_weekday(y, 11, 3, 4)
+    days = {
+        observed(date(y, 1, 1)): "New Year's Day",
+        _nth_weekday(y, 1, 0, 3): "MLK Day",
+        _nth_weekday(y, 2, 0, 3): "Presidents' Day",
+        _nth_weekday(y, 5, 0, -1): "Memorial Day",
+        observed(date(y, 6, 19)): "Juneteenth",
+        observed(date(y, 7, 4)): "Independence Day",
+        _nth_weekday(y, 9, 0, 1): "Labor Day",
+        _nth_weekday(y, 10, 0, 2): "Columbus Day",
+        observed(date(y, 11, 11)): "Veterans Day",
+        thanks: "Thanksgiving",
+        thanks + timedelta(days=1): "day after Thanksgiving",
+        observed(date(y, 12, 25)): "Christmas",
+    }
+    nxt = observed(date(y + 1, 1, 1))  # Jan 1 on a Saturday is observed on Dec 31
+    if nxt.year == y:
+        days[nxt] = "New Year's Day"
+    return days
+
+
+CROWD = ("low", "medium", "high")
+
+
+def crowd_level(d, good_in_area, spots_in_area):
+    """One point for a weekend or holiday, one for being the only spot in its area with a window."""
+    pts = int(d.weekday() >= 5 or d in holidays(d.year))
+    if good_in_area == 1 and spots_in_area > 1:
+        pts += 1
+    return CROWD[pts]
+
+
+def add_crowds(cfg, per_day, pdf_days):
+    """Append ' · crowd <level>' to each day's windows (text + page). Never removes a window."""
+    area = {sp["name"]: sp.get("area", sp["id"]) for sp in cfg["spots"]}
+    size = {}
+    for a in area.values():
+        size[a] = size.get(a, 0) + 1
+    for d, entries in per_day.items():
+        good = {}
+        for name, ok, _ in entries:
+            if ok:
+                good[area[name]] = good.get(area[name], 0) + 1
+        tags = {name: crowd_level(d, good[area[name]], size[area[name]]) for name, ok, _ in entries if ok}
+        per_day[d] = [(n, ok, f"{t} · crowd {tags[n]}" if ok else t) for n, ok, t in entries]
+        if d in pdf_days:
+            pdf_days[d] = [(sp, hs, ok, f"{t} · crowd {tags[sp['name']]}" if ok else t, data)
+                           for sp, hs, ok, t, data in pdf_days[d]]
+
+
 def text_windows(hours):
     """Group-text form of a day's windows: '3:45p–5p · ~2ft · tide 3.0→1.6 · wind 8 onshore'.
     The swell is left out because the area line above it already gives it."""
@@ -521,8 +584,10 @@ def text_message(cfg, pdf_days, per_day, today, url=""):
     """Group-text version. The first line carries the date ('Fri Dec 11'), which the
     phone Shortcut checks so a stale report never gets sent. Spots are grouped by area:
     the area's swell once, then a short line per spot, working spots first."""
-    def windows_only(text):  # "6:30a–9a (~8ft, ...); 1:15p–3p (...)" -> "6:30a–9a, 1:15p–3p"
-        return ", ".join(seg.split(" (")[0] for seg in text.split("; "))
+    def windows_only(text):  # "6:30a–9a (~8ft, ...); 1:15p–3p (...) · crowd low" -> "6:30a–9a, 1:15p–3p (crowd low)"
+        text, _, crowd = text.partition(" · crowd ")
+        out = ", ".join(seg.split(" (")[0] for seg in text.split("; "))
+        return f"{out} (crowd {crowd})" if crowd else out
 
     labels = cfg.get("areas", {})
     lines = [f"🏄 Surf · {today:%a %b %-d}"]
@@ -535,7 +600,10 @@ def text_message(cfg, pdf_days, per_day, today, url=""):
             lines.append(f"{labels[area]}: {swell_line(entries[0][1])}")
         for spot, all_hs, ok, text, _ in sorted(entries, key=lambda e: not e[2]):
             if ok:
+                crowd = text.partition(" · crowd ")[2]
                 body = text_windows([h for h in all_hs if h["daylight"]]) if area in labels else text
+                if crowd and area in labels:
+                    body += f" · crowd {crowd}"
                 lines.append(f"✅ {spot['name']} {body}" if area in labels else f"✅ {spot['name']}: {body}")
             elif not spot.get("text_only_if_window"):  # those only appear on days they work
                 lines.append(f"— {spot['name']}: {text}")
@@ -600,6 +668,8 @@ def main():
                         f"tide {h['tide']:.1f}{'↓' if h['falling'] else '↑'} "
                         f"wind {h['wind']:.0f}mph {h['wind_dir']:.0f}° {wind_class(spot, h['wind_dir'])} "
                         f"{','.join(h['fails'] + h['misses'])}")
+
+    add_crowds(cfg, per_day, pdf_days)
 
     # measured wind right now. Only sensors at the spot get a forecast comparison;
     # buoys are miles offshore, so they're shown as open-ocean context.
