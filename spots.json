@@ -1,5 +1,5 @@
 {
-  "_help": "Heights in ft, wind in mph, directions in degrees the swell/wind comes FROM. Wind is classed by its angle to offshore_from: within 45 deg = offshore, 45-135 = cross-shore, beyond = onshore. Offshore: good up to offshore_good_mph, workable up to offshore_max_mph. Cross/onshore: good up to 60% of the max, workable up to the max. Under 5 mph is always fine. 'est surf' = swell height x period factor x exposure; tune 'exposure' so est surf matches the MIDDLE of Surfline's range (e.g. Surfline 8-12 -> 10). size.max_ft is a hard limit (no marginal buffer). tide_time_offset_min: minutes the spot's tide runs relative to tide_station (negative = earlier). Tides are computed from stations/<id>.json (NOAA harmonic constants); Waddell uses Monterey (Santa Cruz has no harmonics). Gusts never rule out an hour, but downgrade it to 'workable' when gusts reach gust_soft_mph or exceed the steady wind by gust_spread_mph. Fort Point offshore = SSW (shore along Marine Dr faces north). period: when the swell period is under short_below_s, surf bigger than short_max_ft counts as chaotic (fail); smaller short-period surf is workable but never a star. size.good_max_ft (optional): above this is workable but not a star. swell_dir_preferred is met if ANY swell of at least swell_dir_min_ft comes from that range. mixed_swell: when the second-biggest swell is at least min_ft and min_ratio of the biggest, from a direction more than min_angle away, the hour is workable but not a star. tide.min_ft / good_above_ft (optional): for spots that want more water; below min_ft fails, below good_above_ft is workable but not a star. wind_obs: NDBC station whose latest wind reading is shown next to today's forecast (a reality check; not used for scoring).",
+  "_help": "Heights in ft, wind in mph, directions in degrees the swell/wind comes FROM. Wind is classed by its angle to offshore_from: within 45 deg = offshore, 45-135 = cross-shore, beyond = onshore. Offshore: good up to offshore_good_mph, workable up to offshore_max_mph. Cross/onshore: good up to 60% of the max, workable up to the max. Under 5 mph is always fine. 'est surf' = swell height x period factor x exposure; tune 'exposure' so est surf matches the MIDDLE of Surfline's range (e.g. Surfline 8-12 -> 10). size.max_ft is a hard limit (no marginal buffer). tide_time_offset_min: minutes the spot's tide runs relative to tide_station (negative = earlier). Tides are computed from stations/<id>.json (NOAA harmonic constants); Waddell uses Monterey (Santa Cruz has no harmonics). Gusts never rule out an hour, but downgrade it to 'workable' when gusts reach gust_soft_mph or exceed the steady wind by gust_spread_mph. Fort Point offshore = SSW (shore along Marine Dr faces north). period: when the swell period is under short_below_s, surf bigger than short_max_ft counts as chaotic (fail); smaller short-period surf is workable but never a star. size.good_max_ft (optional): above this is workable but not a star. swell_dir_preferred is met if ANY swell of at least swell_dir_min_ft comes from that range. mixed_swell: when the second-biggest swell is at least min_ft and min_ratio of the biggest, from a direction more than min_angle away, the hour is workable but not a star. tide.prefer: 'falling' or 'rising' (the other direction is workable but not a star). tide.min_ft / good_above_ft (optional): for spots that want more water; below min_ft fails, below good_above_ft is workable but not a star. wind_obs: NDBC station whose latest wind reading is shown next to today's forecast (a reality check; not used for scoring).",
   "spots": [
     {
       "id": "nob",
@@ -198,6 +198,61 @@
       "wind_obs": {
         "station": "46026",
         "label": "SF buoy, 18nm out"
+      }
+    },
+    {
+      "id": "pleasure",
+      "name": "Pleasure Point",
+      "wind_point": [
+        36.957,
+        -121.968
+      ],
+      "marine_point": [
+        36.92,
+        -121.98
+      ],
+      "tide_station": "9413450",
+      "msl_above_mllw_ft": 2.9,
+      "tide": {
+        "min_ft": -1.0,
+        "good_above_ft": 1.5,
+        "max_ft": 6.5,
+        "good_below_ft": 4.5,
+        "prefer": "rising"
+      },
+      "size": {
+        "min_ft": 3,
+        "max_ft": 8,
+        "exposure": 0.5,
+        "good_max_ft": 6
+      },
+      "swell_dir_preferred": [
+        190,
+        300
+      ],
+      "wind": {
+        "offshore_from": 0,
+        "offshore_good_mph": 15,
+        "offshore_max_mph": 20,
+        "cross_max_mph": 14,
+        "onshore_max_mph": 10,
+        "gust_soft_mph": 25,
+        "gust_spread_mph": 12
+      },
+      "notes": "Right point/reef. Surfline ideal: SSW-WNW swell, N/NE/NW wind or glassy, chest high to 2x overhead, most tides but best medium and incoming. Max set to 8ft to match your other spots. Exposure 0.5 is an uncalibrated guess (sheltered from NW); tide uses Monterey with no offset.",
+      "period": {
+        "short_below_s": 10,
+        "short_max_ft": 4
+      },
+      "mixed_swell": {
+        "min_ft": 2,
+        "min_ratio": 0.6,
+        "min_angle": 45
+      },
+      "swell_dir_min_ft": 2,
+      "wind_obs": {
+        "station": "46042",
+        "label": "Monterey Bay buoy"
       }
     }
   ]
