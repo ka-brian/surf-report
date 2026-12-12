@@ -388,21 +388,31 @@ def compass(deg):
     return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][int((deg + 22.5) // 45) % 8]
 
 
+def window_facts(w):
+    """Numbers for one window, shared by the page text and the group text."""
+    end = w[-1]["time"] + timedelta(minutes=STEP_MIN)
+    tides = [h["tide"] for h in w]
+    return {
+        "span": f"{fmt_hr(w[0]['time'])}–{fmt_hr(end)}",
+        "star": sum(h["status"] == "good" for h in w) >= len(w) / 2,
+        "size": rng([h["surf"] for h in w]),
+        "tide": f"{tides[0]:.1f}→{tides[-1]:.1f}",
+        "jumbly": sum("jumbly" in h["misses"] for h in w) >= len(w) / 2,
+        "h0": w[0],
+    }
+
+
 def describe_day(spot, hours):
     wins = windows(hours)
     if wins:
         parts = []
         for w in wins:
-            good = sum(h["status"] == "good" for h in w) >= len(w) / 2
-            end = w[-1]["time"] + timedelta(minutes=STEP_MIN)
-            sizes = [h["surf"] for h in w]
-            tides = [h["tide"] for h in w]
-            h0 = w[0]
-            jumbly = sum("jumbly" in h["misses"] for h in w) >= len(w) / 2
+            f = window_facts(w)
+            h0 = f["h0"]
             parts.append(
-                f"{fmt_hr(w[0]['time'])}–{fmt_hr(end)}{' ★' if good else ''} "
-                f"(~{rng(sizes)}ft, {h0['swell_p']:.0f}s {compass(h0['swell_dir'])}{', jumbly' if jumbly else ''}, "
-                f"tide {tides[0]:.1f}→{tides[-1]:.1f}ft, wind {h0['wind']:.0f}mph {h0['wind_class']})")
+                f"{f['span']}{' ★' if f['star'] else ''} "
+                f"(~{f['size']}ft, {h0['swell_p']:.0f}s {compass(h0['swell_dir'])}{', jumbly' if f['jumbly'] else ''}, "
+                f"tide {f['tide']}ft, wind {h0['wind']:.0f}mph {h0['wind_class']})")
         return True, "; ".join(parts)
 
     # no window: explain the main blocker
@@ -547,21 +557,64 @@ def add_crowds(cfg, per_day, pdf_days):
                            for sp, hs, ok, t, data in pdf_days[d]]
 
 
-def text_message(per_day, today, url="", quiet=()):
+def text_windows(hours):
+    """Group-text form of a day's windows: '3:45p–5p · ~2ft · tide 3.0→1.6 · wind 8 onshore'.
+    The swell is left out because the area line above it already gives it."""
+    parts = []
+    for w in windows(hours):
+        f = window_facts(w)
+        h0 = f["h0"]
+        parts.append(
+            f"{f['span']}{' ★' if f['star'] else ''} · ~{f['size']}ft · tide {f['tide']} · "
+            f"wind {h0['wind']:.0f} {h0['wind_class']}{' · jumbly' if f['jumbly'] else ''}")
+    return "; ".join(parts)
+
+
+def swell_line(hours):
+    """The main swells at mid-day, e.g. '6ft 8s WNW + 1ft 15s S'."""
+    from render import compass16
+    hs = [h for h in hours if h["daylight"]] or hours
+    h = hs[len(hs) // 2]
+    sws = sorted(h["swells"], key=lambda sw: -sw["h"])
+    out = [f"{sw['h']:.0f}ft {sw['p']:.0f}s {compass16(sw['dir'])}" for sw in sws if round(sw["h"]) >= 1]
+    return " + ".join(out[:2]) or "flat"
+
+
+def text_message(cfg, pdf_days, per_day, today, url=""):
     """Group-text version. The first line carries the date ('Fri Dec 11'), which the
-    phone Shortcut checks so a stale report never gets sent."""
+    phone Shortcut checks so a stale report never gets sent. Spots are grouped by area:
+    the area's swell once, then a short line per spot, working spots first."""
     def windows_only(text):  # "6:30a–9a (~8ft, ...); 1:15p–3p (...) · crowd low" -> "6:30a–9a, 1:15p–3p (crowd low)"
         text, _, crowd = text.partition(" · crowd ")
         out = ", ".join(seg.split(" (")[0] for seg in text.split("; "))
         return f"{out} (crowd {crowd})" if crowd else out
 
+    labels = cfg.get("areas", {})
     lines = [f"🏄 Surf · {today:%a %b %-d}"]
-    for name, ok, text in per_day.get(today, []):
-        if ok or name not in quiet:  # quiet spots only appear in the text on days they work
-            lines.append(f"{'✅' if ok else '—'} {name}: {text}")
+    todays = pdf_days.get(today, [])
+    groups = {}  # area -> list of (spot, all_hs, ok, text, data), in spots.json order
+    for entry in todays:
+        groups.setdefault(entry[0].get("area") or entry[0]["name"], []).append(entry)
+    for area, entries in groups.items():
+        if area in labels:
+            lines.append(f"{labels[area]}: {swell_line(entries[0][1])}")
+        for spot, all_hs, ok, text, _ in sorted(entries, key=lambda e: not e[2]):
+            if ok:
+                crowd = text.partition(" · crowd ")[2]
+                body = text_windows([h for h in all_hs if h["daylight"]]) if area in labels else text
+                if crowd and area in labels:
+                    body += f" · crowd {crowd}"
+                lines.append(f"✅ {spot['name']} {body}" if area in labels else f"✅ {spot['name']}: {body}")
+            elif not spot.get("text_only_if_window"):  # those only appear on days they work
+                lines.append(f"— {spot['name']}: {text}")
+    shown = {e[0]["name"] for e in todays}
+    for name, ok, text in per_day.get(today, []):  # spots whose forecast failed
+        if name not in shown:
+            lines.append(f"— {name}: {text}")
     tmrw = today + timedelta(days=1)
     if tmrw in per_day:
-        good = [f"{n} {windows_only(t)}" for n, ok, t in per_day[tmrw] if ok]
+        short = {sp["name"]: sp.get("short", sp["name"]) for sp in cfg["spots"]}
+        good = [f"{short.get(n, n)} {windows_only(t)}" for n, ok, t in per_day[tmrw] if ok]
         lines.append(f"{tmrw:%a}: " + (" · ".join(good) if good else "nothing workable"))
     if url:
         lines.append(f"Charts: {url}")
@@ -674,8 +727,7 @@ def main():
             print(f"\nPDF render failed: {e}")
     if args.site:
         from render import render_site
-        quiet = {sp["name"] for sp in cfg["spots"] if sp.get("text_only_if_window")}
-        msg = text_message(per_day, today, args.site_url, quiet)
+        msg = text_message(cfg, pdf_days, per_day, today, args.site_url)
         render_site(pdf_days, today, sorted(tide_srcs), obs_lines, msg, args.site)
         print(f"\nSite: {args.site}\n--- text message ---\n{msg}")
 
