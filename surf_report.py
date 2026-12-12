@@ -531,12 +531,28 @@ def holidays(y):
 CROWD = ("low", "medium", "high")
 
 
-def crowd_level(d, good_in_area, spots_in_area):
-    """One point for a weekend or holiday, one for being the only spot in its area with a window."""
+CROWD_SIZE_FT = (3, 6)  # surf in this range draws the most people; bigger thins them out
+
+
+def crowd_level(d, good_in_area, spots_in_area, surf_ft=None):
+    """One point for a weekend or holiday, one for being the only spot in its area with a
+    window, one for fun-size surf (3-6ft). Surf over 6ft takes a point off."""
     pts = int(d.weekday() >= 5 or d in holidays(d.year))
     if good_in_area == 1 and spots_in_area > 1:
         pts += 1
-    return CROWD[pts]
+    if surf_ft is not None:
+        lo, hi = CROWD_SIZE_FT
+        if surf_ft > hi:
+            pts -= 1
+        elif surf_ft >= lo:
+            pts += 1
+    return CROWD[max(0, min(pts, len(CROWD) - 1))]
+
+
+def window_surf(hours):
+    """Average estimated surf over a day's windows, or None if it has none."""
+    hs = [h for w in windows([h for h in hours if h["daylight"]]) for h in w]
+    return sum(h["surf"] for h in hs) / len(hs) if hs else None
 
 
 def add_crowds(cfg, per_day, pdf_days):
@@ -550,7 +566,9 @@ def add_crowds(cfg, per_day, pdf_days):
         for name, ok, _ in entries:
             if ok:
                 good[area[name]] = good.get(area[name], 0) + 1
-        tags = {name: crowd_level(d, good[area[name]], size[area[name]]) for name, ok, _ in entries if ok}
+        surf = {sp["name"]: window_surf(hs) for sp, hs, ok, *_ in pdf_days.get(d, []) if ok}
+        tags = {name: crowd_level(d, good[area[name]], size[area[name]], surf.get(name))
+                for name, ok, _ in entries if ok}
         per_day[d] = [(n, ok, f"{t} · crowd {tags[n]}" if ok else t) for n, ok, t in entries]
         if d in pdf_days:
             pdf_days[d] = [(sp, hs, ok, f"{t} · crowd {tags[sp['name']]}" if ok else t, data)
