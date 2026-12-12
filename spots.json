@@ -36,9 +36,9 @@
         "gust_soft_mph": 25,
         "gust_spread_mph": 12
       },
-      "notes": "Prefers a dropping, lower tide; high tide bogs it down. Sensitive to period. Max ~7-9ft Surfline (8-10 is too big); comfortable up to ~5-7. Exposure calibrated 2026-12-07: 7ft@11s W = Surfline 8-12.",
+      "notes": "Prefers a dropping, lower tide; high tide bogs it down. Sensitive to period. Max ~7-9ft Surfline (8-10 is too big); comfortable up to ~5-7. Exposure calibrated 2026-12-07: 7ft@11s W = Surfline 8-12. Under 12s it gets jumbly (10s on 2026-12-11 was jumbly despite good wind).",
       "period": {
-        "short_below_s": 10,
+        "short_below_s": 12,
         "short_max_ft": 5
       },
       "mixed_swell": {
