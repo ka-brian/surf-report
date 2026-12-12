@@ -1,5 +1,5 @@
 {
-  "_help": "Heights in ft, wind in mph, directions in degrees the swell/wind comes FROM. Wind is classed by its angle to offshore_from: within 45 deg = offshore, 45-135 = cross-shore, beyond = onshore. Offshore: good up to offshore_good_mph, workable up to offshore_max_mph. Cross/onshore: good up to 60% of the max, workable up to the max. Under 5 mph is always fine. 'est surf' = swell height x period factor x exposure; tune 'exposure' so est surf matches the MIDDLE of Surfline's range (e.g. Surfline 8-12 -> 10). size.max_ft is a hard limit (no marginal buffer). tide_time_offset_min: minutes the spot's tide runs relative to tide_station (negative = earlier). Tides are computed from stations/<id>.json (NOAA harmonic constants); Waddell uses Monterey (Santa Cruz has no harmonics). Gusts never rule out an hour, but downgrade it to 'workable' when gusts reach gust_soft_mph or exceed the steady wind by gust_spread_mph. Fort Point offshore = SSW (shore along Marine Dr faces north). period: when the swell period is under short_below_s, surf bigger than short_max_ft counts as chaotic (fail); smaller short-period surf is workable but never a star. size.good_max_ft (optional): above this is workable but not a star. swell_dir_preferred is met if ANY swell of at least swell_dir_min_ft comes from that range. mixed_swell: when the second-biggest swell is at least min_ft and min_ratio of the biggest, from a direction more than min_angle away, the hour is workable but not a star. tide.prefer: 'falling' or 'rising' (the other direction is workable but not a star). tide.min_ft / good_above_ft (optional): for spots that want more water; below min_ft fails, below good_above_ft is workable but not a star. jumble (optional): a short-period swell or wind swell (period under short_below_s) stacked on a longer main swell, from any direction. When its height is at least min_ft and min_ratio of the main swell, the hour is labelled jumbly: workable but not a star. At max_ratio or more (as big as the main swell) it fails. wind_obs: NDBC station whose latest wind reading is shown next to today's forecast (a reality check; not used for scoring).",
+  "_help": "Heights in ft, wind in mph, directions in degrees the swell/wind comes FROM. Wind is classed by its angle to offshore_from: within 45 deg = offshore, 45-135 = cross-shore, beyond = onshore. Offshore: good up to offshore_good_mph, workable up to offshore_max_mph. Cross/onshore: good up to 60% of the max, workable up to the max. Under 5 mph is always fine. 'est surf' = swell height x period factor x exposure; tune 'exposure' so est surf matches the MIDDLE of Surfline's range (e.g. Surfline 8-12 -> 10). size.max_ft is a hard limit (no marginal buffer). tide_time_offset_min: minutes the spot's tide runs relative to tide_station (negative = earlier). Tides are computed from stations/<id>.json (NOAA harmonic constants); Waddell uses Monterey (Santa Cruz has no harmonics). Gusts never rule out an hour, but downgrade it to 'workable' when gusts reach gust_soft_mph or exceed the steady wind by gust_spread_mph. Fort Point offshore = SSW (shore along Marine Dr faces north). period: when the swell period is under short_below_s, surf bigger than short_max_ft counts as chaotic (fail); smaller short-period surf is workable but never a star. size.good_max_ft (optional): above this is workable but not a star. swell_dir_preferred is met if ANY swell of at least swell_dir_min_ft comes from that range. mixed_swell: when the second-biggest swell is at least min_ft and min_ratio of the biggest, from a direction more than min_angle away, the hour is workable but not a star. tide.prefer: 'falling' or 'rising' (the other direction is workable but not a star). tide.min_ft / good_above_ft (optional): for spots that want more water; below min_ft fails, below good_above_ft is workable but not a star. jumble (optional): a short-period swell or wind swell (period under short_below_s) stacked on a longer main swell, from any direction. When its height is at least min_ft and min_ratio of the main swell, the hour is labelled jumbly: workable but not a star. At max_ratio or more (as big as the main swell) it fails. text_only_if_window (optional): leave the spot out of the group text on days with no window (it still shows on the page). wind_obs: NDBC station whose latest wind reading is shown next to today's forecast (a reality check; not used for scoring).",
   "spots": [
     {
       "id": "nob",
@@ -96,6 +96,56 @@
         "min_ratio": 0.6,
         "min_angle": 45
       },
+      "wind_obs": {
+        "station": "FTPC1",
+        "label": "Fort Point sensor",
+        "at_spot": true
+      }
+    },
+    {
+      "id": "deadmans",
+      "name": "Dead Man's",
+      "wind_point": [
+        37.788,
+        -122.505
+      ],
+      "marine_point": [
+        37.8,
+        -122.55
+      ],
+      "tide_station": "9414290",
+      "msl_above_mllw_ft": 3.1,
+      "tide": {
+        "max_ft": 3.5,
+        "good_below_ft": 2.5,
+        "prefer": null
+      },
+      "size": {
+        "min_ft": 3,
+        "max_ft": 8,
+        "exposure": 0.45
+      },
+      "swell_dir_preferred": null,
+      "wind": {
+        "offshore_from": 165,
+        "offshore_good_mph": 15,
+        "offshore_max_mph": 20,
+        "cross_max_mph": 14,
+        "onshore_max_mph": 12,
+        "gust_soft_mph": 25,
+        "gust_spread_mph": 12
+      },
+      "notes": "Left point at Lands End, in the mouth of the Gate. Comes alive when OB is 8ft+. Exposure 0.45 is a guess (on at about OB 8ft); best around low tide; S/SE wind is offshore. Swell direction left open.",
+      "period": {
+        "short_below_s": 10,
+        "short_max_ft": 3
+      },
+      "mixed_swell": {
+        "min_ft": 2,
+        "min_ratio": 0.6,
+        "min_angle": 45
+      },
+      "text_only_if_window": true,
       "wind_obs": {
         "station": "FTPC1",
         "label": "Fort Point sensor",
