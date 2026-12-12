@@ -257,6 +257,20 @@ def score_hour(spot, h):
                 and ang_diff(a["dir"], b["dir"]) > mx["min_angle"]):
             misses.append("mixed swell")
 
+    jb = spot.get("jumble")
+    if jb and h["swell_p"] and h["swell_p"] >= jb["short_below_s"]:
+        # short-period energy riding on a longer main swell, whatever its direction
+        short = [sw["h"] for sw in h["swells"][1:] if sw["p"] < jb["short_below_s"]]
+        ww = h.get("wind_wave") or {}
+        if ww.get("height") and ww.get("period") and ww["period"] < jb["short_below_s"]:
+            short.append(ww["height"])
+        sh = max(short, default=0)
+        if sh >= jb["min_ft"] and sh >= h["swell_h"] * jb["min_ratio"]:
+            if sh >= h["swell_h"] * jb["max_ratio"]:
+                fails.append("jumbly")
+            else:
+                misses.append("jumbly")
+
     # the buffer forgives one borderline condition, not several at once
     if sum("marginal" in m for m in misses) >= 2:
         fails.append("several marginal")
@@ -384,9 +398,10 @@ def describe_day(spot, hours):
             sizes = [h["surf"] for h in w]
             tides = [h["tide"] for h in w]
             h0 = w[0]
+            jumbly = sum("jumbly" in h["misses"] for h in w) >= len(w) / 2
             parts.append(
                 f"{fmt_hr(w[0]['time'])}–{fmt_hr(end)}{' ★' if good else ''} "
-                f"(~{rng(sizes)}ft, {h0['swell_p']:.0f}s {compass(h0['swell_dir'])}, "
+                f"(~{rng(sizes)}ft, {h0['swell_p']:.0f}s {compass(h0['swell_dir'])}{', jumbly' if jumbly else ''}, "
                 f"tide {tides[0]:.1f}→{tides[-1]:.1f}ft, wind {h0['wind']:.0f}mph {h0['wind_class']})")
         return True, "; ".join(parts)
 
@@ -414,7 +429,7 @@ def describe_day(spot, hours):
     return False, blocker_timeline(hours)
 
 
-BLOCKER_ORDER = ["tide", "tide low", "chaotic", "big", "small", "wind", "several marginal"]
+BLOCKER_ORDER = ["tide", "tide low", "chaotic", "big", "small", "wind", "jumbly", "several marginal"]
 
 
 def blocker_timeline(hours):
@@ -451,6 +466,8 @@ def blocker_timeline(hours):
             return f"too big (~{rng([h['surf'] for h in hs])}ft)"
         if b == "small":
             return f"too small (~{max(h['surf'] for h in hs):.1f}ft)"
+        if b == "jumbly":
+            return "too jumbly (short-period swell as big as the main swell)"
         if b == "several marginal":
             return "several conditions borderline"
         return "workable, but too briefly"
