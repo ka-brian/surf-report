@@ -484,7 +484,7 @@ def blocker_timeline(hours):
     return ", ".join(parts)
 
 
-def text_message(per_day, today, url=""):
+def text_message(per_day, today, url="", quiet=()):
     """Group-text version. The first line carries the date ('Fri Dec 11'), which the
     phone Shortcut checks so a stale report never gets sent."""
     def windows_only(text):  # "6:30a–9a (~8ft, ...); 1:15p–3p (...)" -> "6:30a–9a, 1:15p–3p"
@@ -492,7 +492,8 @@ def text_message(per_day, today, url=""):
 
     lines = [f"🏄 Surf · {today:%a %b %-d}"]
     for name, ok, text in per_day.get(today, []):
-        lines.append(f"{'✅' if ok else '—'} {name}: {text}")
+        if ok or name not in quiet:  # quiet spots only appear in the text on days they work
+            lines.append(f"{'✅' if ok else '—'} {name}: {text}")
     tmrw = today + timedelta(days=1)
     if tmrw in per_day:
         good = [f"{n} {windows_only(t)}" for n, ok, t in per_day[tmrw] if ok]
@@ -606,7 +607,8 @@ def main():
             print(f"\nPDF render failed: {e}")
     if args.site:
         from render import render_site
-        msg = text_message(per_day, today, args.site_url)
+        quiet = {sp["name"] for sp in cfg["spots"] if sp.get("text_only_if_window")}
+        msg = text_message(per_day, today, args.site_url, quiet)
         render_site(pdf_days, today, sorted(tide_srcs), obs_lines, msg, args.site)
         print(f"\nSite: {args.site}\n--- text message ---\n{msg}")
 
