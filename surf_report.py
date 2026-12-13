@@ -627,6 +627,16 @@ def add_water(pdf_days, water):
                            for sp, hs, ok, t, data in pdf_days[d]]
 
 
+def high_tide_spans(spot, hours):
+    """For a busy spot (busy.high_tide_ft), the parts of its windows at or above that tide:
+    fewer people surf it then, and a mid-length makes it fun. Returns span strings."""
+    thr = (spot.get("busy") or {}).get("high_tide_ft")
+    if thr is None:
+        return []
+    hs = [dict(h, status=h["status"] if h["tide"] >= thr else "no") for h in hours if h["daylight"]]
+    return [window_facts(w)["span"] for w in windows(hs)]
+
+
 def text_message(cfg, pdf_days, per_day, today, url="", water=None):
     """Group-text version. The first line carries the date ('Fri Dec 11'), which the
     phone Shortcut checks so a stale report never gets sent. Spots are grouped by area:
@@ -661,6 +671,9 @@ def text_message(cfg, pdf_days, per_day, today, url="", water=None):
                 body = text_windows([h for h in all_hs if h["daylight"]]) if area in labels else text
                 if crowd and area in labels:
                     body += f" · crowd {crowd}"
+                quiet = high_tide_spans(spot, all_hs)
+                if quiet:
+                    body += f" · quieter {', '.join(quiet)} (high tide, mid-length)"
                 lines.append(f"✅ {spot['name']} {body}" if area in labels else f"✅ {spot['name']}: {body}")
             elif not spot.get("text_only_if_window"):  # those only appear on days they work
                 lines.append(f"— {spot['name']}: {text}")
