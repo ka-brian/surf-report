@@ -576,16 +576,16 @@ def add_crowds(cfg, per_day, pdf_days):
 
 
 def text_windows(hours):
-    """Group-text form of a day's windows: '3:45p–5p · ~2ft · tide 3.0→1.6 · wind 8 onshore'.
+    """Group-text form of a day's windows, one per line: '3:45p–5p · ~2ft · tide 3.0→1.6 · wind 8 onshore'.
     The swell is left out because the area line above it already gives it."""
-    parts = []
+    out = []
     for w in windows(hours):
         f = window_facts(w)
         h0 = f["h0"]
-        parts.append(
+        out.append(
             f"{f['span']}{' ★' if f['star'] else ''} · ~{f['size']}ft · tide {f['tide']} · "
             f"wind {h0['wind']:.0f} {h0['wind_class']}{' · jumbly' if f['jumbly'] else ''}")
-    return "; ".join(parts)
+    return out
 
 
 def swell_line(hours):
@@ -630,8 +630,8 @@ def add_water(pdf_days, water):
 def text_message(cfg, pdf_days, per_day, today, url="", water=None):
     """Group-text version. The first line carries the date ('Fri Dec 11'), which the
     phone Shortcut checks so a stale report never gets sent. Spots are grouped by area:
-    a blank line and a header per area, the area's swell once, then a short line per spot,
-    working spots first. water is {day: {spot name: note}} from water_quality; it adds
+    a blank line and a header per area, the area's swell once, then each working spot on
+    its own line with a bullet per window, then the spots that don't work. water is {day: {spot name: note}} from water_quality; it adds
     one warning line per area."""
     water = water or {}
     short = {sp["name"]: sp.get("short", sp["name"]) for sp in cfg["spots"]}
@@ -654,28 +654,30 @@ def text_message(cfg, pdf_days, per_day, today, url="", water=None):
         if wq:
             names = ", ".join(short[n] for n in wq)
             lines.append(f"⚠ Water poor at {names} ({next(iter(wq.values()))})")
+        nope = []
         for spot, all_hs, ok, text, _ in sorted(entries, key=lambda e: not e[2]):
             text = text.split(WATER_SEP)[0]  # the water note gets its own line above
             if ok:
                 crowd = text.partition(" · crowd ")[2]
-                body = text_windows([h for h in all_hs if h["daylight"]]) if area in labels else text
-                if crowd and area in labels:
-                    body += f" · crowd {crowd}"
-                lines.append(f"✅ {spot['name']} {body}" if area in labels else f"✅ {spot['name']}: {body}")
+                wins = text_windows([h for h in all_hs if h["daylight"]])
+                lines += ["", f"✅ {spot['name']}{f' · crowd {crowd}' if crowd else ''}"]
+                lines += [f"• {w}" for w in wins]
             elif not spot.get("text_only_if_window"):  # those only appear on days they work
-                lines.append(f"— {spot['name']}: {text}")
+                nope.append(f"— {spot['name']}: {text}")
+        if nope:
+            lines += [""] + nope
     shown = {e[0]["name"] for e in todays}
-    for name, ok, text in per_day.get(today, []):  # spots whose forecast failed
-        if name not in shown:
-            lines.append(f"— {name}: {text}")
+    failed = [f"— {name}: {text}" for name, ok, text in per_day.get(today, []) if name not in shown]
+    if failed:  # spots whose forecast failed
+        lines += [""] + failed
     tmrw = today + timedelta(days=1)
     if tmrw in per_day:
         wet = water.get(tmrw, {})
-        good = [f"{short.get(n, n)} {windows_only(t)}{' ⚠ water' if n in wet else ''}"
+        good = [f"• {short.get(n, n)} {windows_only(t)}{' ⚠ water' if n in wet else ''}"
                 for n, ok, t in per_day[tmrw] if ok]
-        lines += ["", f"{tmrw:%a}: " + (" · ".join(good) if good else "nothing workable")]
+        lines += ["", f"Tomorrow ({tmrw:%a})"] + (good or ["• nothing workable"])
     if url:
-        lines.append(f"Charts: {url}")
+        lines += ["", f"Charts: {url}"]
     return "\n".join(lines)
 
 
