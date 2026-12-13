@@ -1,11 +1,15 @@
 # Surf log
 
 One entry per session, newest at the bottom. Plain text, so it's easy to read and edit.
-Each entry: date, spot, time, rating out of 5 (if given), your notes, and what that
-day's report said for that spot.
+Each entry: date, spot, time, rating out of 5 (only if you gave one), your notes, and what that
+day's report said for that spot (tide computed from the NOAA tide model).
 
 ---
 
-2026-12-11 Fri · North Ocean Beach · around 2pm · 3/5 (estimated from the notes, no number given)
-Really jumbly from the short-period swell. Wind was good. A decent window at least, but it leaves something to be desired.
-Report said: 1:15p–2:15p, ~8ft, 10s W, jumbly, tide 4.7→3.8ft, wind 6mph cross.
+2026-12-11 Fri · North Ocean Beach · about 1pm–2:30pm
+Not fun. The waves weren't really breaking. No crowd.
+Report said: window 1:15p–2:15p, ~8ft, 10s W, jumbly, wind 6mph cross. Tide 5.0→3.1ft, high and dropping.
+
+2026-12-12 Sat · North Ocean Beach · 4pm–5:20pm
+Pretty fun for what it was. Didn't expect much but still got some fun waves. Short period and jumbly, but kind of clean for a while, with a good stretch where it was working well. Probably helped by the lower tide. Decent crowd.
+Report said: no window, too big for the short period (est 7ft at 8s, limit 5ft under 10s). Tide 1.8→0.3ft, low and dropping.
