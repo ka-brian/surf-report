@@ -1,10 +1,15 @@
-🏄 Surf · Sat Dec 12
-SF: 6ft 8s WNW + 1ft 15s SSW
-✅ Fort Point 3:45p–5p · ~2ft · tide 3.0→1.6 · wind 8 onshore · crowd medium
-✅ Bolinas 6:45a–3:45p · ~3ft · tide 3.4→2.5 · wind 7 offshore · crowd medium
-— North Ocean Beach: too big for the short period (est 7ft at 8-8s, limit 5ft under 10s)
-Santa Cruz: 9ft 8s WNW + 1ft 13s S
-✅ Pleasure Point 6:30a–5p · ~3ft · tide 3.4→0.8 · wind 6 offshore · crowd high
-— Waddell Creek: too big (est 8ft)
-Sun: NOB 7:15a–11:15a, 1:45p–5p (crowd medium) · Waddell 2:30p–5p (crowd high) · Bolinas 6:45a–4:15p (crowd medium)
+🏄 Surf · Sun Dec 13
+
+🌉 SF
+Swell 4ft 8s WNW + 2ft 11s SW
+✅ North Ocean Beach 6:45a–10:30a · ~5ft · tide 3.3→4.5 · wind 9 offshore; 2:30p–5p · ~5ft · tide 4.4→1.7 · wind 5 cross · crowd high
+✅ Bolinas 6:45a–4:15p · ~2ft · tide 3.3→2.7 · wind 0 onshore · crowd medium
+— Fort Point: too small (est 1.6ft max)
+
+🌲 SANTA CRUZ
+Swell 6ft 8s WNW + 2ft 12s WSW
+— Waddell Creek: too big for the short period (est 6-7ft at 8-8s, limit 5ft under 10s)
+— Pleasure Point: too small (est 2.6ft max)
+
+Mon: NOB 6:45a–5p (crowd medium) · Waddell 6:30a–10:30a, 2:30p–5p (crowd high) · Bolinas 6:45a–2:15p (crowd low)
 Charts: https://ka-brian.github.io/surf-report/
