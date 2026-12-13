@@ -19,7 +19,7 @@ HOOD_BELOW_F = 57
 
 def board(surf_ft, clean, point=False):
     """surf_ft: average estimated surf in the windows. clean: mostly ★ or offshore, not jumbly."""
-    if surf_ft >= 7:
+    if surf_ft >= 7.5:
         return STEP_UP
     if surf_ft >= 5.5:
         return COLE
