@@ -187,6 +187,13 @@ def wind_check(spot, speed, wind_dir):
     return c, {"pass": "ok", "marginal": "marginal", "fail": "bad"}[check_max(speed, lim)]
 
 
+def short_limit(per, tide):
+    """Biggest short-period surf that still works; a low tide raises it (low_tide_ft)."""
+    if per.get("low_tide_ft") is not None and tide < per["low_tide_ft"]:
+        return per["low_tide_max_ft"]
+    return per["short_max_ft"]
+
+
 def score_hour(spot, h):
     """Return (status, fails, misses). status in {'good','ok','no'}."""
     fails, misses = [], []
@@ -224,7 +231,7 @@ def score_hour(spot, h):
 
     per = spot.get("period")
     if per and h["swell_p"] and h["swell_p"] < per["short_below_s"]:
-        r = check_max(h["surf"], per["short_max_ft"])
+        r = check_max(h["surf"], short_limit(per, h["tide"]))
         if r == "fail":
             fails.append("chaotic")
         elif r == "marginal":
@@ -433,7 +440,9 @@ def describe_day(spot, hours):
         per = spot["period"]
         return False, (f"too big for the short period (est {rng(sizes)}ft at "
                        f"{min(h['swell_p'] for h in hours):.0f}-{max(h['swell_p'] for h in hours):.0f}s, "
-                       f"limit {per['short_max_ft']}ft under {per['short_below_s']}s)")
+                       f"limit {per['short_max_ft']}ft under {per['short_below_s']}s"
+                       + (f", {per['low_tide_max_ft']}ft below a {per['low_tide_ft']}ft tide" if per.get("low_tide_ft") is not None else "")
+                       + ")")
     if all("wind" in h["fails"] for h in hours):
         return False, f"blown out all day ({min(h['wind'] for h in hours):.0f}+ mph)"
     return False, blocker_timeline(hours)
