@@ -611,11 +611,45 @@ def best_window(hours):
     return sum(window_score(w) for w in wins), max(wins, key=window_score)
 
 
-def text_message(cfg, pdf_days, per_day, today, url=""):
+WATER_SEP = " · ⚠ "
+
+
+def water_notes(cfg, days, n_days):
+    """{day: {spot name: note}} for spots with water_quality set, from the rain rule in
+    water_quality.py. Never removes a window; a failed fetch just skips the check."""
+    import water_quality
+    out = {}
+    for sp in cfg["spots"]:
+        if not sp.get("water_quality"):
+            continue
+        try:
+            rain = water_quality.fetch_rain(*sp["wind_point"], n_days, get_json, TZ)
+        except Exception as e:  # noqa: BLE001
+            print(f"rain for water quality unavailable at {sp['name']}: {e}")
+            continue
+        for d, note in water_quality.day_notes(rain, days).items():
+            out.setdefault(d, {})[sp["name"]] = note
+    return out
+
+
+def add_water(pdf_days, water):
+    """Append the water note to each affected spot's verdict on the page."""
+    for d, notes in water.items():
+        if d in pdf_days:
+            pdf_days[d] = [(sp, hs, ok, f"{t}{WATER_SEP}water poor ({notes[sp['name']]})" if sp["name"] in notes else t, data)
+                           for sp, hs, ok, t, data in pdf_days[d]]
+
+
+def text_message(cfg, pdf_days, per_day, today, url="", water=None):
     """Group-text version. The first line carries the date ('Fri Dec 11'), which the
     phone Shortcut checks so a stale report never gets sent. Spots are grouped by area:
-    the area's swell once, then a short line per spot, best first (★ hours count double).
-    A best-bet line under the date names the top spot's best window."""
+    a blank line and a header per area, the area's swell once, then a short line per spot,
+    best first (★ hours count double), with a best-bet line under the date naming the
+    top spot's best window. water is {day: {spot name: note}} from water_quality; it adds
+    one warning line per area."""
+    water = water or {}
+    short = {sp["name"]: sp.get("short", sp["name"]) for sp in cfg["spots"]}
+
     def windows_only(text):  # "6:30a–9a (~8ft, ...); 1:15p–3p (...) · crowd low" -> "6:30a–9a, 1:15p–3p (crowd low)"
         text, _, crowd = text.partition(" · crowd ")
         out = ", ".join(seg.split(" (")[0] for seg in text.split("; "))
@@ -625,11 +659,14 @@ def text_message(cfg, pdf_days, per_day, today, url=""):
     lines = [f"🏄 Surf · {today:%a %b %-d}"]
     todays = pdf_days.get(today, [])
     score = {e[0]["name"]: best_window(e[1]) for e in todays}
-    top = max((e for e in todays if e[2]), key=lambda e: score[e[0]["name"]][0], default=None)
+    wet_today = water.get(today, {})
+    # spots with a water warning only win the best bet when nothing else works
+    top = max((e for e in todays if e[2]), default=None,
+              key=lambda e: (e[0]["name"] not in wet_today, score[e[0]["name"]][0]))
     if top:
-        w = score[top[0]["name"]][1]
-        f = window_facts(w)
-        lines.append(f"Best bet: {top[0]['name']} {f['span']}{' ★' if f['star'] else ''}")
+        f = window_facts(score[top[0]["name"]][1])
+        wet = " ⚠ water" if top[0]["name"] in wet_today else ""
+        lines.append(f"Best bet: {top[0]['name']} {f['span']}{' ★' if f['star'] else ''}{wet}")
     else:
         lines.append("Best bet: nothing workable today")
     groups = {}  # area -> list of (spot, all_hs, ok, text, data), in spots.json order
@@ -637,8 +674,13 @@ def text_message(cfg, pdf_days, per_day, today, url=""):
         groups.setdefault(entry[0].get("area") or entry[0]["name"], []).append(entry)
     for area, entries in groups.items():
         if area in labels:
-            lines.append(f"{labels[area]}: {swell_line(entries[0][1])}")
+            lines += ["", labels[area].upper(), f"Swell {swell_line(entries[0][1])}"]
+        wq = {e[0]["name"]: water[today][e[0]["name"]] for e in entries if e[0]["name"] in water.get(today, {})}
+        if wq:
+            names = ", ".join(short[n] for n in wq)
+            lines.append(f"⚠ Water poor at {names} ({next(iter(wq.values()))})")
         for spot, all_hs, ok, text, _ in sorted(entries, key=lambda e: -score[e[0]["name"]][0]):
+            text = text.split(WATER_SEP)[0]  # the water note gets its own line above
             if ok:
                 crowd = text.partition(" · crowd ")[2]
                 body = text_windows([h for h in all_hs if h["daylight"]]) if area in labels else text
@@ -653,9 +695,10 @@ def text_message(cfg, pdf_days, per_day, today, url=""):
             lines.append(f"— {name}: {text}")
     tmrw = today + timedelta(days=1)
     if tmrw in per_day:
-        short = {sp["name"]: sp.get("short", sp["name"]) for sp in cfg["spots"]}
-        good = [f"{short.get(n, n)} {windows_only(t)}" for n, ok, t in per_day[tmrw] if ok]
-        lines.append(f"{tmrw:%a}: " + (" · ".join(good) if good else "nothing workable"))
+        wet = water.get(tmrw, {})
+        good = [f"{short.get(n, n)} {windows_only(t)}{' ⚠ water' if n in wet else ''}"
+                for n, ok, t in per_day[tmrw] if ok]
+        lines += ["", f"{tmrw:%a}: " + (" · ".join(good) if good else "nothing workable")]
     if url:
         lines.append(f"Charts: {url}")
     return "\n".join(lines)
@@ -710,6 +753,8 @@ def main():
                         f"{','.join(h['fails'] + h['misses'])}")
 
     add_crowds(cfg, per_day, pdf_days)
+    water = water_notes(cfg, sorted(pdf_days), args.days)
+    add_water(pdf_days, water)
 
     # measured wind right now. Only sensors at the spot get a forecast comparison;
     # buoys are miles offshore, so they're shown as open-ocean context.
@@ -767,7 +812,7 @@ def main():
             print(f"\nPDF render failed: {e}")
     if args.site:
         from render import render_site
-        msg = text_message(cfg, pdf_days, per_day, today, args.site_url)
+        msg = text_message(cfg, pdf_days, per_day, today, args.site_url, water)
         render_site(pdf_days, today, sorted(tide_srcs), obs_lines, msg, args.site)
         print(f"\nSite: {args.site}\n--- text message ---\n{msg}")
 
