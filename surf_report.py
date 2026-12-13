@@ -598,10 +598,24 @@ def swell_line(hours):
     return " + ".join(out[:2]) or "flat"
 
 
+def window_score(w):
+    """Hours in a window, with ★ hours counting double. Used to rank spots and pick a best bet."""
+    return sum(2 if h["status"] == "good" else 1 for h in w) * STEP_MIN / 60
+
+
+def best_window(hours):
+    """(score of the whole day, best single window or None) from a day's hours."""
+    wins = windows([h for h in hours if h["daylight"]])
+    if not wins:
+        return 0, None
+    return sum(window_score(w) for w in wins), max(wins, key=window_score)
+
+
 def text_message(cfg, pdf_days, per_day, today, url=""):
     """Group-text version. The first line carries the date ('Fri Dec 11'), which the
     phone Shortcut checks so a stale report never gets sent. Spots are grouped by area:
-    the area's swell once, then a short line per spot, working spots first."""
+    the area's swell once, then a short line per spot, best first (★ hours count double).
+    A best-bet line under the date names the top spot's best window."""
     def windows_only(text):  # "6:30a–9a (~8ft, ...); 1:15p–3p (...) · crowd low" -> "6:30a–9a, 1:15p–3p (crowd low)"
         text, _, crowd = text.partition(" · crowd ")
         out = ", ".join(seg.split(" (")[0] for seg in text.split("; "))
@@ -610,13 +624,21 @@ def text_message(cfg, pdf_days, per_day, today, url=""):
     labels = cfg.get("areas", {})
     lines = [f"🏄 Surf · {today:%a %b %-d}"]
     todays = pdf_days.get(today, [])
+    score = {e[0]["name"]: best_window(e[1]) for e in todays}
+    top = max((e for e in todays if e[2]), key=lambda e: score[e[0]["name"]][0], default=None)
+    if top:
+        w = score[top[0]["name"]][1]
+        f = window_facts(w)
+        lines.append(f"Best bet: {top[0]['name']} {f['span']}{' ★' if f['star'] else ''}")
+    else:
+        lines.append("Best bet: nothing workable today")
     groups = {}  # area -> list of (spot, all_hs, ok, text, data), in spots.json order
     for entry in todays:
         groups.setdefault(entry[0].get("area") or entry[0]["name"], []).append(entry)
     for area, entries in groups.items():
         if area in labels:
             lines.append(f"{labels[area]}: {swell_line(entries[0][1])}")
-        for spot, all_hs, ok, text, _ in sorted(entries, key=lambda e: not e[2]):
+        for spot, all_hs, ok, text, _ in sorted(entries, key=lambda e: -score[e[0]["name"]][0]):
             if ok:
                 crowd = text.partition(" · crowd ")[2]
                 body = text_windows([h for h in all_hs if h["daylight"]]) if area in labels else text
