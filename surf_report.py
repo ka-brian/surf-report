@@ -38,9 +38,10 @@ def get_json(url, params, timeout=25, tries=5):
     raise RuntimeError(f"fetch failed: {url} ({last})")
 
 
-def fetch_marine(lat, lon, days):
+def fetch_marine(lat, lon, days, past_days=0):
     d = get_json("https://marine-api.open-meteo.com/v1/marine", {
         "latitude": lat, "longitude": lon, "timezone": TZ, "forecast_days": days,
+        "past_days": past_days,
         "length_unit": "imperial",
         "hourly": ",".join([
             "swell_wave_height", "swell_wave_period", "swell_wave_direction",
@@ -52,9 +53,10 @@ def fetch_marine(lat, lon, days):
     return d["hourly"]
 
 
-def fetch_wind(lat, lon, days):
+def fetch_wind(lat, lon, days, past_days=0):
     d = get_json("https://api.open-meteo.com/v1/forecast", {
         "latitude": lat, "longitude": lon, "timezone": TZ, "forecast_days": days,
+        "past_days": past_days,
         "wind_speed_unit": "mph", "temperature_unit": "fahrenheit",
         "hourly": "wind_speed_10m,wind_direction_10m,wind_gusts_10m,"
                   "temperature_2m,cloud_cover,precipitation_probability,weather_code",
@@ -62,7 +64,7 @@ def fetch_wind(lat, lon, days):
     })
     h = d["hourly"]
     try:
-        h = _pick_wind_models(h, lat, lon, days)
+        h = _pick_wind_models(h, lat, lon, days, past_days)
     except Exception as e:  # noqa: BLE001  (keep Open-Meteo's default model)
         print(f"wind model blend unavailable, using default: {e}")
     return h, d["daily"]
@@ -75,9 +77,10 @@ BLEND_MODELS = ("gfs_seamless", "ecmwf_ifs025", "ncep_nbm_conus")
 WIND_SOURCE = "wind: HRRR today, HRRR+ECMWF+NBM average after"
 
 
-def _pick_wind_models(h, lat, lon, days):
+def _pick_wind_models(h, lat, lon, days, past_days=0):
     d = get_json("https://api.open-meteo.com/v1/forecast", {
         "latitude": lat, "longitude": lon, "timezone": TZ, "forecast_days": days,
+        "past_days": past_days,
         "wind_speed_unit": "mph", "models": ",".join(BLEND_MODELS),
         "hourly": "wind_speed_10m,wind_direction_10m,wind_gusts_10m",
     })["hourly"]
@@ -279,10 +282,11 @@ def score_hour(spot, h):
     return ("good" if not misses else "ok"), fails, misses
 
 
-def build_hours(spot, days):
-    """Records every STEP_MIN minutes for the forecast range. Daylight ones get a status."""
-    m = fetch_marine(*spot["marine_point"], days)
-    wh, daily = fetch_wind(*spot["wind_point"], days)
+def build_hours(spot, days, past_days=0):
+    """Records every STEP_MIN minutes for the forecast range. Daylight ones get a status.
+    past_days > 0 also covers earlier days (the surf log uses this to look up a session)."""
+    m = fetch_marine(*spot["marine_point"], days, past_days)
+    wh, daily = fetch_wind(*spot["wind_point"], days, past_days)
 
     tide_src = "NOAA harmonic constants (computed locally)"
     try:
