@@ -598,11 +598,44 @@ def swell_line(hours):
     return " + ".join(out[:2]) or "flat"
 
 
-def text_message(cfg, pdf_days, per_day, today, url=""):
+WATER_SEP = " · ⚠ "
+
+
+def water_notes(cfg, days, n_days):
+    """{day: {spot name: note}} for spots with water_quality set, from the rain rule in
+    water_quality.py. Never removes a window; a failed fetch just skips the check."""
+    import water_quality
+    out = {}
+    for sp in cfg["spots"]:
+        if not sp.get("water_quality"):
+            continue
+        try:
+            rain = water_quality.fetch_rain(*sp["wind_point"], n_days, get_json, TZ)
+        except Exception as e:  # noqa: BLE001
+            print(f"rain for water quality unavailable at {sp['name']}: {e}")
+            continue
+        for d, note in water_quality.day_notes(rain, days).items():
+            out.setdefault(d, {})[sp["name"]] = note
+    return out
+
+
+def add_water(pdf_days, water):
+    """Append the water note to each affected spot's verdict on the page."""
+    for d, notes in water.items():
+        if d in pdf_days:
+            pdf_days[d] = [(sp, hs, ok, f"{t}{WATER_SEP}water poor ({notes[sp['name']]})" if sp["name"] in notes else t, data)
+                           for sp, hs, ok, t, data in pdf_days[d]]
+
+
+def text_message(cfg, pdf_days, per_day, today, url="", water=None):
     """Group-text version. The first line carries the date ('Fri Dec 11'), which the
     phone Shortcut checks so a stale report never gets sent. Spots are grouped by area:
     a blank line and a header per area, the area's swell once, then a short line per spot,
-    working spots first."""
+    working spots first. water is {day: {spot name: note}} from water_quality; it adds
+    one warning line per area."""
+    water = water or {}
+    short = {sp["name"]: sp.get("short", sp["name"]) for sp in cfg["spots"]}
+
     def windows_only(text):  # "6:30a–9a (~8ft, ...); 1:15p–3p (...) · crowd low" -> "6:30a–9a, 1:15p–3p (crowd low)"
         text, _, crowd = text.partition(" · crowd ")
         out = ", ".join(seg.split(" (")[0] for seg in text.split("; "))
@@ -617,7 +650,12 @@ def text_message(cfg, pdf_days, per_day, today, url=""):
     for area, entries in groups.items():
         if area in labels:
             lines += ["", labels[area].upper(), f"Swell {swell_line(entries[0][1])}"]
+        wq = {e[0]["name"]: water[today][e[0]["name"]] for e in entries if e[0]["name"] in water.get(today, {})}
+        if wq:
+            names = ", ".join(short[n] for n in wq)
+            lines.append(f"⚠ Water poor at {names} ({next(iter(wq.values()))})")
         for spot, all_hs, ok, text, _ in sorted(entries, key=lambda e: not e[2]):
+            text = text.split(WATER_SEP)[0]  # the water note gets its own line above
             if ok:
                 crowd = text.partition(" · crowd ")[2]
                 body = text_windows([h for h in all_hs if h["daylight"]]) if area in labels else text
@@ -632,8 +670,9 @@ def text_message(cfg, pdf_days, per_day, today, url=""):
             lines.append(f"— {name}: {text}")
     tmrw = today + timedelta(days=1)
     if tmrw in per_day:
-        short = {sp["name"]: sp.get("short", sp["name"]) for sp in cfg["spots"]}
-        good = [f"{short.get(n, n)} {windows_only(t)}" for n, ok, t in per_day[tmrw] if ok]
+        wet = water.get(tmrw, {})
+        good = [f"{short.get(n, n)} {windows_only(t)}{' ⚠ water' if n in wet else ''}"
+                for n, ok, t in per_day[tmrw] if ok]
         lines += ["", f"{tmrw:%a}: " + (" · ".join(good) if good else "nothing workable")]
     if url:
         lines.append(f"Charts: {url}")
@@ -689,6 +728,8 @@ def main():
                         f"{','.join(h['fails'] + h['misses'])}")
 
     add_crowds(cfg, per_day, pdf_days)
+    water = water_notes(cfg, sorted(pdf_days), args.days)
+    add_water(pdf_days, water)
 
     # measured wind right now. Only sensors at the spot get a forecast comparison;
     # buoys are miles offshore, so they're shown as open-ocean context.
@@ -746,7 +787,7 @@ def main():
             print(f"\nPDF render failed: {e}")
     if args.site:
         from render import render_site
-        msg = text_message(cfg, pdf_days, per_day, today, args.site_url)
+        msg = text_message(cfg, pdf_days, per_day, today, args.site_url, water)
         render_site(pdf_days, today, sorted(tide_srcs), obs_lines, msg, args.site)
         print(f"\nSite: {args.site}\n--- text message ---\n{msg}")
 
