@@ -37,3 +37,35 @@ or forward the iMessage by hand.
 - Your Mac's launchd job (`com.surfreport.daily`, PDF + Mac notification) still
   works independently. Unload it if you no longer want it:
   `launchctl unload ~/Library/LaunchAgents/com.surfreport.daily.plist`
+
+## Surf log
+
+`surf-log.md` is a plain text log of your sessions. Each entry has the date, spot, time,
+how it went, your own words, and what the report and the forecast data said for those
+hours. `rule-suggestions.md` compares the sessions with the rules in `spots.json` and
+suggests changes once a few sessions agree. Nothing changes on its own.
+
+Log a session with one line: spot, time, how it went, and anything else you want kept.
+`NOB 7-8:30am, fun, Stretch` or `pleasure point yesterday 4pm, mushy, cole, vissla hood`.
+Dates can be "yesterday", "saturday", "12/12" or left out for today; one time means a
+90 minute session. Three ways to send it:
+
+1. **Tell Claude**, in the surf-report chat.
+2. **GitHub app**: Actions > Log a surf session > Run workflow, type the line, Run.
+3. **iPhone Shortcut** (works with Siri: "Log surf"):
+   1. On github.com: Settings > Developer settings > Fine-grained tokens > Generate.
+      Repository access: only surf-report. Permissions: Actions, read and write.
+   2. New Shortcut named **Log surf**:
+      1. **Dictate Text** (or **Ask for Input**, Text).
+      2. **Get Contents of URL**:
+         `https://api.github.com/repos/ka-brian/surf-report/actions/workflows/log.yml/dispatches`
+         Method POST. Headers: `Authorization` = `Bearer <your token>`,
+         `Accept` = `application/vnd.github+json`. Request Body JSON:
+         `ref` = `main`, and `inputs` (Dictionary) with `session` = the dictated text.
+      3. (Optional) **Show Notification** "Logged".
+   The entry shows up in `surf-log.md` about a minute later. If the line had no spot or
+   time, the run fails and says what was missing (Actions tab).
+
+Run it by hand: `python log_session.py "NOB 7am, fun, Stretch"`, then
+`python suggest_rules.py`. `python log_session.py --fill` looks up conditions for entries
+added by hand (it works for sessions up to about 3 months back).
