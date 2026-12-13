@@ -1,0 +1,52 @@
+[
+  {
+    "date": "2026-12-11",
+    "spot": "nob",
+    "start": "14:00",
+    "end": null,
+    "rating": 3,
+    "rating_note": "3 is my reading of your words, not a number you gave",
+    "notes": "Really jumbly from the short-period swell. Wind was good. A decent window at least, but it leaves something to be desired.",
+    "report": {
+      "report_made": "rebuilt from the Dec 11 page (no data file existed yet), scored with today's rules",
+      "verdict": "1:15p–2:15p (~8ft, 10s W, jumbly, tide 4.7→3.8ft, wind 6mph cross)",
+      "hours": [
+        "14:00"
+      ],
+      "statuses": [
+        "ok"
+      ],
+      "window": true,
+      "star": false,
+      "jumbly": true,
+      "surf_ft": [
+        7.7,
+        7.7
+      ],
+      "swell": {
+        "h": 5,
+        "p": 10,
+        "dir": 292
+      },
+      "secondary_swell": {
+        "h": 4,
+        "p": 6,
+        "dir": 292
+      },
+      "wind_mph": 6,
+      "wind_class": "cross",
+      "tide_ft": [
+        3.8,
+        3.8
+      ],
+      "crowd": null,
+      "fails": [],
+      "misses": [
+        "cross wind",
+        "jumbly",
+        "on the big side",
+        "tide a bit high"
+      ]
+    }
+  }
+]

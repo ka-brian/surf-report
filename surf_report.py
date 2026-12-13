@@ -598,6 +598,25 @@ def swell_line(hours):
     return " + ".join(out[:2]) or "flat"
 
 
+def day_data(pdf_days, today):
+    """Machine-readable copy of the report (hourly, daylight only), published next to the
+    page as YYYY-MM-DD.json so logged sessions can be compared with what the report said."""
+    out = {"date": today.isoformat(), "generated": datetime.now().isoformat(timespec="minutes"), "days": {}}
+    for d, entries in sorted(pdf_days.items()):
+        spots = {}
+        for spot, all_hs, ok, text, _ in entries:
+            spots[spot["id"]] = {"name": spot["name"], "window": ok, "verdict": text, "hours": [
+                {"time": h["time"].strftime("%H:%M"), "status": h["status"], "surf": round(h["surf"], 1),
+                 "tide": round(h["tide"], 1), "falling": h["falling"],
+                 "swells": [{"h": round(sw["h"], 1), "p": round(sw["p"]), "dir": round(sw["dir"])} for sw in h["swells"]],
+                 "wind": round(h["wind"]), "wind_dir": round(h["wind_dir"]), "wind_class": h.get("wind_class"),
+                 "gust": round(h["gust"]) if h.get("gust") is not None else None,
+                 "fails": h["fails"], "misses": h["misses"]}
+                for h in all_hs if h["daylight"] and h["time"].minute == 0]}
+        out["days"][d.isoformat()] = spots
+    return out
+
+
 def text_message(cfg, pdf_days, per_day, today, url=""):
     """Group-text version. The first line carries the date ('Fri Dec 11'), which the
     phone Shortcut checks so a stale report never gets sent. Spots are grouped by area:
@@ -747,6 +766,7 @@ def main():
         from render import render_site
         msg = text_message(cfg, pdf_days, per_day, today, args.site_url)
         render_site(pdf_days, today, sorted(tide_srcs), obs_lines, msg, args.site)
+        (Path(args.site) / f"{today}.json").write_text(json.dumps(day_data(pdf_days, today), indent=1))
         print(f"\nSite: {args.site}\n--- text message ---\n{msg}")
 
     if pdf and args.open:
