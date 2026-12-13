@@ -630,8 +630,9 @@ def add_water(pdf_days, water):
 def text_message(cfg, pdf_days, per_day, today, url="", water=None):
     """Group-text version. The first line carries the date ('Fri Dec 11'), which the
     phone Shortcut checks so a stale report never gets sent. Spots are grouped by area:
-    the area's swell once, then a short line per spot, working spots first. water is
-    {day: {spot name: note}} from water_quality; it adds one warning line per area."""
+    a blank line and a header per area, the area's swell once, then a short line per spot,
+    working spots first. water is {day: {spot name: note}} from water_quality; it adds
+    one warning line per area."""
     water = water or {}
     short = {sp["name"]: sp.get("short", sp["name"]) for sp in cfg["spots"]}
 
@@ -648,7 +649,7 @@ def text_message(cfg, pdf_days, per_day, today, url="", water=None):
         groups.setdefault(entry[0].get("area") or entry[0]["name"], []).append(entry)
     for area, entries in groups.items():
         if area in labels:
-            lines.append(f"{labels[area]}: {swell_line(entries[0][1])}")
+            lines += ["", labels[area].upper(), f"Swell {swell_line(entries[0][1])}"]
         wq = {e[0]["name"]: water[today][e[0]["name"]] for e in entries if e[0]["name"] in water.get(today, {})}
         if wq:
             names = ", ".join(short[n] for n in wq)
@@ -672,7 +673,7 @@ def text_message(cfg, pdf_days, per_day, today, url="", water=None):
         wet = water.get(tmrw, {})
         good = [f"{short.get(n, n)} {windows_only(t)}{' ⚠ water' if n in wet else ''}"
                 for n, ok, t in per_day[tmrw] if ok]
-        lines.append(f"{tmrw:%a}: " + (" · ".join(good) if good else "nothing workable"))
+        lines += ["", f"{tmrw:%a}: " + (" · ".join(good) if good else "nothing workable")]
     if url:
         lines.append(f"Charts: {url}")
     return "\n".join(lines)
