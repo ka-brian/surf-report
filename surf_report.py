@@ -601,7 +601,8 @@ def swell_line(hours):
 def text_message(cfg, pdf_days, per_day, today, url=""):
     """Group-text version. The first line carries the date ('Fri Dec 11'), which the
     phone Shortcut checks so a stale report never gets sent. Spots are grouped by area:
-    the area's swell once, then a short line per spot, working spots first."""
+    a blank line and a header per area, the area's swell once, then a short line per spot,
+    working spots first."""
     def windows_only(text):  # "6:30a–9a (~8ft, ...); 1:15p–3p (...) · crowd low" -> "6:30a–9a, 1:15p–3p (crowd low)"
         text, _, crowd = text.partition(" · crowd ")
         out = ", ".join(seg.split(" (")[0] for seg in text.split("; "))
@@ -615,7 +616,7 @@ def text_message(cfg, pdf_days, per_day, today, url=""):
         groups.setdefault(entry[0].get("area") or entry[0]["name"], []).append(entry)
     for area, entries in groups.items():
         if area in labels:
-            lines.append(f"{labels[area]}: {swell_line(entries[0][1])}")
+            lines += ["", labels[area].upper(), f"Swell {swell_line(entries[0][1])}"]
         for spot, all_hs, ok, text, _ in sorted(entries, key=lambda e: not e[2]):
             if ok:
                 crowd = text.partition(" · crowd ")[2]
@@ -633,7 +634,7 @@ def text_message(cfg, pdf_days, per_day, today, url=""):
     if tmrw in per_day:
         short = {sp["name"]: sp.get("short", sp["name"]) for sp in cfg["spots"]}
         good = [f"{short.get(n, n)} {windows_only(t)}" for n, ok, t in per_day[tmrw] if ok]
-        lines.append(f"{tmrw:%a}: " + (" · ".join(good) if good else "nothing workable"))
+        lines += ["", f"{tmrw:%a}: " + (" · ".join(good) if good else "nothing workable")]
     if url:
         lines.append(f"Charts: {url}")
     return "\n".join(lines)
