@@ -38,13 +38,7 @@ or forward the iMessage by hand.
   works independently. Unload it if you no longer want it:
   `launchctl unload ~/Library/LaunchAgents/com.surfreport.daily.plist`
 
-## Session log
+## Surf log
 
-`sessions.json` keeps the sessions you surfed, each with your rating (1-5), notes and a
-snapshot of what the report said for that spot and time. Each daily run publishes its data
-as `YYYY-MM-DD.json` next to the page, which `log_session.py` reads:
-
-    python log_session.py --date 2026-12-13 --spot nob --start 07:30 --end 09:00 --rating 4 --notes "clean"
-
-`python review_sessions.py` lists sessions where your rating and the report disagree, as
-hints for rule changes in spots.json.
+`surf-log.md` is a plain text log of sessions: date, spot, time, rating, notes and what
+the report said that day. Add an entry by hand, or tell Claude after a session.
