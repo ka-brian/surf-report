@@ -12,13 +12,13 @@ sessions with the rules and writes rule-suggestions.md. Tide is from the NOAA ti
 
 ---
 
-2026-12-11 Fri · North Ocean Beach · about 1pm–2:30pm · not fun
+2026-12-11 Fri · VFW · about 1pm–2:30pm · not fun
 Not fun. The waves weren't really breaking. No crowd.
 Report said: window 1:15p–2:15p, ~8ft, 10s W, jumbly, wind 6mph cross. Tide 5.0→3.1ft, high and dropping.
 Conditions: surf about 8ft, swell 5.6ft 10s W + 2.5ft 9s W, tide 5.0→3.1ft falling (1.3ft an hour), wind 6mph cross gusting 11, water 61°F; rules said no (chaotic).
 Data: spot=nob rating=not_fun surf=7.9-7.9 swell_ft=5.6 period=10 swell_dir=W swell2_ft=2.5 swell2_period=9 swell2_dir=W tide=5.0-3.1 tide_rate=1.3 wind=6 gust=11 wind_class=cross water_f=61 verdict=no fails=chaotic misses=on_the_big_side,tide_a_bit_high
 
-2026-12-12 Sat · North Ocean Beach · 4pm–5:20pm · fun
+2026-12-12 Sat · VFW · 4pm–5:20pm · fun
 Pretty fun for what it was. Didn't expect much but still got some fun waves. Short period and jumbly, but kind of clean for a while, with a good stretch where it was working well. Probably helped by the lower tide. Decent crowd.
 Size: about 5–7ft, not very critical.
 Gear: hooded Vissla, warm most of the time. Board not noted.
