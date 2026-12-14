@@ -61,6 +61,13 @@ RATINGS = [  # checked in this order, so "not fun" wins over "fun"
     ("fun", ["fun", "good", "great", "epic", "firing", "pumping", "amazing", "so good", "pretty fun",
              "really fun"]),
 ]
+CURRENTS = [  # only kept in the log, to see what goes with strong current; never used by the rules
+    ("strong", ["strong current", "lot of current", "lots of current", "current was strong",
+                "current was very strong", "current was super strong", "big current", "heavy current",
+                "ripping current", "strong sweep", "sweep", "ripping"]),
+    ("some", ["some current", "a bit of current", "little current", "current"]),
+    ("none", ["no current", "no sweep"]),
+]
 CROWDS = [
     ("high", ["packed", "crowded", "zoo", "busy", "decent crowd", "big crowd"]),
     ("low", ["empty", "no crowd", "nobody", "alone", "uncrowded"]),
@@ -208,7 +215,8 @@ def parse(line, cfg, today):
     return {
         "spot": spot, "day": day, "time": t, "dawn": dawn and not t,
         "rating": rating, "stars": stars, "board": first(text, BOARDS),
-        "wetsuit": wetsuit, "crowd": longest(text, CROWDS), "said": line.strip(),
+        "wetsuit": wetsuit, "crowd": longest(text, CROWDS), "current": longest(text, CURRENTS),
+        "said": line.strip(),
     }
 
 
@@ -232,8 +240,22 @@ def session_hours(spot, day, start, end, today):
     return hs, [h for h in all_day if h["daylight"]], start, data["tide_fn"]
 
 
-def conditions(spot, hs, tides):
-    """tides: (at the start, at the end) of the session."""
+def water_temp(spot, day, start, end, back):
+    """Average sea surface temperature over the session in °F, or None."""
+    try:
+        m = sr.get_json("https://marine-api.open-meteo.com/v1/marine", {
+            "latitude": spot["marine_point"][0], "longitude": spot["marine_point"][1],
+            "timezone": sr.TZ, "forecast_days": 1, "past_days": max(back, 0),
+            "hourly": "sea_surface_temperature"}, tries=2)["hourly"]
+    except Exception:  # noqa: BLE001  (water temp is nice to have)
+        return None
+    vals = [v for t, v in zip(m["time"], m.get("sea_surface_temperature", []))
+            if v is not None and start.replace(minute=0) <= datetime.fromisoformat(t) < end]
+    return sum(vals) / len(vals) * 9 / 5 + 32 if vals else None
+
+
+def conditions(spot, hs, tides, hours=None, water_f=None):
+    """tides: (at the start, at the end) of the session; hours: its length."""
     surf = [h["surf"] for h in hs]
     statuses = Counter(h["status"] for h in hs)
     verdict = "no" if statuses["no"] * 2 > len(hs) else ("good" if statuses["good"] * 2 >= len(hs) else "ok")
@@ -243,7 +265,12 @@ def conditions(spot, hs, tides):
     wclass = Counter(sr.wind_class(spot, h["wind_dir"]) for h in hs).most_common(1)[0][0]
     h0 = hs[len(hs) // 2]
     keep = lambda c: [k for k, n in c.most_common() if n * 3 >= len(hs)]  # in at least a third of it
+    sw2 = h0["swells"][1] if len(h0.get("swells", [])) > 1 else None
+    hours = hours or len(hs) * sr.STEP_MIN / 60
     return {
+        "swell2": (sw2["h"], sw2["p"], sr.compass(sw2["dir"])) if sw2 else None,
+        "gust": max((h.get("gust") or 0) for h in hs), "water_f": water_f,
+        "tide_rate": abs(tides[1] - tides[0]) / hours,
         "surf": (min(surf), max(surf)), "swell_ft": h0["swell_h"], "period": h0["swell_p"],
         "swell_dir": sr.compass(h0["swell_dir"]), "tide": tuple(tides),
         "falling": tides[1] < tides[0], "wind": wind, "wind_class": wclass,
@@ -256,19 +283,27 @@ def cond_sentence(c):
     size = f"{lo:.0f}ft" if round(lo) == round(hi) else f"{lo:.0f}–{hi:.0f}ft"
     rules = {"good": "rules said good", "ok": "rules said workable", "no": "rules said no"}[c["verdict"]]
     why = c["fails"] if c["verdict"] == "no" else c["misses"]
-    return (f"surf about {size}, swell {c['swell_ft']:.1f}ft {c['period']:.0f}s {c['swell_dir']}, "
-            f"tide {c['tide'][0]:.1f}→{c['tide'][1]:.1f}ft {'falling' if c['falling'] else 'rising'}, "
-            f"wind {c['wind']:.0f}mph {c['wind_class']}; {rules}"
+    sw2 = f" + {c['swell2'][0]:.1f}ft {c['swell2'][1]:.0f}s {c['swell2'][2]}" if c.get("swell2") else ""
+    water = f", water {c['water_f']:.0f}°F" if c.get("water_f") else ""
+    return (f"surf about {size}, swell {c['swell_ft']:.1f}ft {c['period']:.0f}s {c['swell_dir']}{sw2}, "
+            f"tide {c['tide'][0]:.1f}→{c['tide'][1]:.1f}ft {'falling' if c['falling'] else 'rising'} "
+            f"({c['tide_rate']:.1f}ft an hour), "
+            f"wind {c['wind']:.0f}mph {c['wind_class']} gusting {c['gust']:.0f}{water}; {rules}"
             + (f" ({', '.join(why)})" if why else "") + ".")
 
 
-def data_line(spot_id, rating, c):
+def data_line(spot_id, rating, c, current=None):
     lst = lambda xs: ",".join(x.replace(" ", "_") for x in xs)
+    sw2 = c.get("swell2")
     return (f"Data: spot={spot_id} rating={(rating or '?').replace(' ', '_')} "
             f"surf={c['surf'][0]:.1f}-{c['surf'][1]:.1f} swell_ft={c['swell_ft']:.1f} "
-            f"period={c['period']:.0f} tide={c['tide'][0]:.1f}-{c['tide'][1]:.1f} "
-            f"wind={c['wind']:.0f} wind_class={c['wind_class']} verdict={c['verdict']} "
-            f"fails={lst(c['fails'])} misses={lst(c['misses'])}")
+            f"period={c['period']:.0f} swell_dir={c['swell_dir']} "
+            + (f"swell2_ft={sw2[0]:.1f} swell2_period={sw2[1]:.0f} swell2_dir={sw2[2]} " if sw2 else "")
+            + f"tide={c['tide'][0]:.1f}-{c['tide'][1]:.1f} tide_rate={c['tide_rate']:.1f} "
+            f"wind={c['wind']:.0f} gust={c['gust']:.0f} wind_class={c['wind_class']} "
+            + (f"water_f={c['water_f']:.0f} " if c.get("water_f") else "")
+            + (f"current={current} " if current else "")
+            + f"verdict={c['verdict']} fails={lst(c['fails'])} misses={lst(c['misses'])}")
 
 
 # ------------------------------------------------------------------ writing
@@ -300,12 +335,16 @@ def add_entry(line, cfg, today):
         out.append(f"Gear: {', '.join(gear)}.")
     if p["crowd"]:
         out.append(f"Crowd: {p['crowd']}.")
+    if p["current"]:
+        out.append(f"Current: {p['current']}.")
     if hs:
         ok, text = sr.describe_day(spot, day_hs)
         out.append(f"Report said: {'window ' if ok else 'no window, '}{text}.")
-        c = conditions(spot, hs, (tide_fn(start), tide_fn(end)))
+        hours = (end - start).total_seconds() / 3600
+        water = water_temp(spot, day, start, end, (today - day).days)
+        c = conditions(spot, hs, (tide_fn(start), tide_fn(end)), hours, water)
         out.append(f"Conditions: {cond_sentence(c)}")
-        out.append(data_line(spot["id"], p["rating"], c))
+        out.append(data_line(spot["id"], p["rating"], c, p["current"]))
     elif hs is None:
         out.append("Conditions: not looked up yet.")
     else:
@@ -345,13 +384,14 @@ def parse_span(span, day):
 
 
 def fill(cfg, today):
-    """Add conditions to entries that don't have a Data line yet."""
+    """Add conditions to entries that don't have a Data line yet, and redo ones written
+    before the log kept the second swell, gusts, water temperature and tide rate."""
     text = LOG.read_text()
     lines, blocks = entries(text)
     by_name = {sp["name"].lower(): sp for sp in cfg["spots"]}
     added = []
     for s, block in reversed(blocks):  # bottom up, so earlier line numbers stay put
-        if any(ln.startswith("Data:") for ln in block):
+        if any(ln.startswith("Data:") and "tide_rate=" in ln for ln in block):
             continue
         day_s, name, span, rating = HEAD.match(block[0]).groups()
         spot = by_name.get(name.strip().lower())
@@ -366,12 +406,17 @@ def fill(cfg, today):
             continue
         if not hs:
             continue
-        c = conditions(spot, hs, (tide_fn(se[0]), tide_fn(se[1])))
-        new = [f"Conditions: {cond_sentence(c)}", data_line(spot["id"], rating, c)]
+        hours = (se[1] - se[0]).total_seconds() / 3600
+        water = water_temp(spot, day, *se, (today - day).days)
+        c = conditions(spot, hs, (tide_fn(se[0]), tide_fn(se[1])), hours, water)
+        cur = next((ln.split(":", 1)[1].strip(" .").lower() for ln in block if ln.startswith("Current:")), None)
+        if cur and cur not in ("strong", "some", "none"):
+            cur = longest(" " + cur + " current ", CURRENTS) if "strong" not in cur else "strong"
+        new = [f"Conditions: {cond_sentence(c)}", data_line(spot["id"], rating, c, cur)]
         end = s + len(block)
         while end > s and lines[end - 1].strip() == "":
             end -= 1
-        stale = [i for i in range(s, end) if lines[i].startswith("Conditions: not looked up")]
+        stale = [i for i in range(s, end) if lines[i].startswith(("Conditions:", "Data:"))]
         for i in reversed(stale):
             del lines[i]
             end -= 1
