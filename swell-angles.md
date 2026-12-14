@@ -17,7 +17,7 @@ Directions are where the swell comes FROM, in degrees, the way Surfline lists th
 
 ## Central Ocean Beach
 
-- **Fun** (2 sessions): primary 288–292° (WNW) at 8–9s, secondary 186–191° (S) at 13–14s, 1.0ft.
+- **Fun** (2 sessions): primary 288–292° (WNW) at 8–9s, secondary 186–191° (S) at 13–14s, 1.0–1.2ft.
 - **The rules want:** any direction (no swell angle rule yet).
 
 | Date | How it was | Primary | Secondary | Surf |

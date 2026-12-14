@@ -58,8 +58,8 @@ def swell(sw):
 
 
 def span(vals, unit="", fmt="{:.0f}"):
-    lo, hi = min(vals), max(vals)
-    return (fmt.format(lo) if round(lo) == round(hi) else f"{fmt.format(lo)}–{fmt.format(hi)}") + unit
+    lo, hi = fmt.format(min(vals)), fmt.format(max(vals))
+    return (lo if lo == hi else f"{lo}–{hi}") + unit
 
 
 def dirs(degs):
