@@ -30,4 +30,5 @@ Size: about 5–7ft at Central, 4–6ft on much of the rest of the beach. Punish
 Gear: 6'2 Stretch; would have liked the 6'3 Cole for the size and speed (a step-up would have been overkill and harder to duck dive). Vissla, cold by the end of about 3 hours.
 Current: very strong.
 Also checked: North OB looked fun; picked Central from the cameras.
-Conditions: not looked up yet (waiting for Central Ocean Beach to be added as a spot).
+Conditions: surf about 6ft, swell 3.9ft 8s W, tide 3.9→1.4ft falling, wind 3mph offshore; rules said no (chaotic).
+Data: spot=cob rating=fun surf=5.6-5.7 swell_ft=3.9 period=8 tide=3.9-1.4 wind=3 wind_class=offshore verdict=no fails=chaotic misses=
