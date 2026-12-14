@@ -1,6 +1,6 @@
 """Add a surf session to surf-log.md from one short line, with that day's conditions.
 
-    python log_session.py "NOB 7-8:30am, fun, Stretch"
+    python log_session.py "VFW 7-8:30am, fun, Stretch"
     python log_session.py "pleasure point yesterday 4pm 2/5 mushy, cole, vissla hood"
     python log_session.py --fill      # look up conditions for entries that don't have them yet
 
@@ -34,7 +34,8 @@ PAST_LIMIT_DAYS = 90   # Open-Meteo keeps about this much past data
 
 # extra names people use for each spot; the spot's id, name and short name always work
 ALIASES = {
-    "nob": ["north ob", "north ocean beach", "n ob", "ocean beach", "ob"],
+    "nob": ["vfw", "north ob", "north ocean beach", "n ob", "ocean beach", "ob", "beach chalet"],
+    "kellys": ["kellys", "kelly's", "kelly", "kellys cove", "kelly's cove"],
     "cob": ["central ob", "central ocean beach", "central", "c ob"],
     "fp": ["fort point", "the fort"],
     "deadmans": ["dead mans", "dead man's", "deadmans", "dead man"],
@@ -442,7 +443,7 @@ def fill(cfg, today):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("session", nargs="?", help='one line, like "NOB 7-8:30am, fun, Stretch"')
+    ap.add_argument("session", nargs="?", help='one line, like "VFW 7-8:30am, fun, Stretch"')
     ap.add_argument("--fill", action="store_true", help="look up conditions for entries missing them")
     args = ap.parse_args()
     import json
