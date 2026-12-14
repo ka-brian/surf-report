@@ -41,3 +41,5 @@ You said: Here's my log for today. So I surfed at Central Ocean Beach from about
 Size: good, powerful waves on a short period, like Sunday. Brutal paddle out again. Felt slow after several days in a row and a slow morning, so not a best-surfing day.
 Gear: 6'3 Cole (Batmobile), about right, more forgiving than the Stretch. 4/3 Matuse and boots, warm and comfortable.
 Also checked: VFW afterwards as the high tide turned. Looked okay with a much easier paddle out, but Central was better. Thinking of VFW later today on a rising swell and falling tide.
+Conditions: surf about 6ft, swell 3.7ft 9s from 292° WNW + 1.2ft 13s from 186° S, tide 3.2→3.5ft rising (0.2ft an hour), wind 8mph offshore gusting 12, water 61°F; rules said no (chaotic).
+Data: spot=cob rating=fun surf=5.8-5.8 swell_ft=3.7 period=9 swell_dir=W swell_deg=292 swell2_ft=1.2 swell2_period=13 swell2_dir=S swell2_deg=186 tide=3.2-3.5 tide_rate=0.2 wind=8 gust=12 wind_class=offshore water_f=61 verdict=no fails=chaotic misses=rising_tide
