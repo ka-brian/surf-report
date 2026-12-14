@@ -35,6 +35,7 @@ PAST_LIMIT_DAYS = 90   # Open-Meteo keeps about this much past data
 # extra names people use for each spot; the spot's id, name and short name always work
 ALIASES = {
     "nob": ["north ob", "north ocean beach", "n ob", "ocean beach", "ob"],
+    "cob": ["central ob", "central ocean beach", "central", "c ob"],
     "fp": ["fort point", "the fort"],
     "deadmans": ["dead mans", "dead man's", "deadmans", "dead man"],
     "waddell": ["waddell", "waddell creek"],
@@ -44,8 +45,8 @@ ALIASES = {
 }
 BOARDS = [  # (name in the log, words that mean it); first match wins
     ("6'8 step-up", ["step up", "step-up", "stepup", "6'8", "6.8"]),
-    ("6'3 Cole", ["cole", "6'3", "6.3"]),
-    ("6'2 Stretch", ["stretch", "6'2", "6.2", "daily driver"]),
+    ("6'3 Cole", ["cole", "batmobile", "6'3", "6.3"]),
+    ("6'2 Stretch", ["stretch", "6'2", "6.2"]),
     ("mid-length", ["mid-length", "midlength", "mid length", "mid", "6'9", "6.9"]),
     ("fish", ["fish", "quad"]),
     ("groveler", ["groveler", "groveller", "grovel"]),

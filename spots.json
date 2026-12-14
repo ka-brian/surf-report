@@ -63,6 +63,66 @@
       "drive_min": 10
     },
     {
+      "id": "cob",
+      "name": "Central Ocean Beach",
+      "water_quality": true,
+      "area": "sf",
+      "short": "COB",
+      "wind_point": [
+        37.76,
+        -122.51
+      ],
+      "marine_point": [
+        37.76,
+        -122.53
+      ],
+      "tide_station": "9414290",
+      "tide_time_offset_min": -35,
+      "msl_above_mllw_ft": 3.1,
+      "tide": {
+        "max_ft": 4.5,
+        "good_below_ft": 3.5,
+        "prefer": "falling"
+      },
+      "size": {
+        "min_ft": 2,
+        "max_ft": 8,
+        "exposure": 1.4,
+        "good_max_ft": 7
+      },
+      "swell_dir_preferred": null,
+      "wind": {
+        "offshore_from": 85,
+        "offshore_good_mph": 15,
+        "offshore_max_mph": 20,
+        "cross_max_mph": 12,
+        "onshore_max_mph": 10,
+        "gust_soft_mph": 25,
+        "gust_spread_mph": 12
+      },
+      "notes": "Like North Ocean Beach but a bit bigger (2026-12-13: about 5-7ft at Central while most of the beach was 4-6), with a much longer, punishing paddle out and often strong current. Many people rate it better than North OB on classic days. Exposure is a first guess, 1.4 against North OB's 1.2; check it against Surfline. Other rules copied from North OB until the log says otherwise.",
+      "period": {
+        "short_below_s": 10,
+        "short_max_ft": 5
+      },
+      "mixed_swell": {
+        "min_ft": 2,
+        "min_ratio": 0.6,
+        "min_angle": 45
+      },
+      "wind_obs": {
+        "station": "46026",
+        "label": "SF buoy, 18nm out"
+      },
+      "jumble": {
+        "short_below_s": 9,
+        "min_ft": 2.5,
+        "min_ratio": 0.5,
+        "max_ratio": 1.0
+      },
+      "drive_min": 10
+    },
+    {
       "id": "fp",
       "name": "Fort Point",
       "water_quality": true,
