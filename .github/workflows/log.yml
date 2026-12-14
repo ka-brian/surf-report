@@ -1,6 +1,6 @@
 name: Log a surf session
 
-# Add a session from one line, like "NOB 7-8:30am, fun, Stretch":
+# Add a session from one line, like "VFW 7-8:30am, fun, Stretch":
 #   - GitHub app: Actions > Log a surf session > Run workflow, then type the line
 #   - iPhone Shortcut: see "Surf log" in SETUP.md
 # It looks up that session's conditions, adds the entry to surf-log.md, and refreshes
@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       session:
-        description: 'One line: spot, time, how it was, board. Like "NOB 7-8:30am, fun, Stretch"'
+        description: 'One line: spot, time, how it was, board. Like "VFW 7-8:30am, fun, Stretch"'
         required: true
         type: string
   push:

@@ -852,7 +852,7 @@ def main():
     if not args.no_notify:
         todays = per_day.get(today, [])
         short = " · ".join(
-            f"{n.split()[0] if n != 'North Ocean Beach' else 'NOB'} "
+            f"{n.split()[0]} "
             f"{t.split(' (')[0].split(';')[0] if ok else '✗'}" for n, ok, t in todays)
         subprocess.run(["osascript", "-e",
                         'on run argv\ndisplay notification (item 1 of argv) with title "Surf today" '
