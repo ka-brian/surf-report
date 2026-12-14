@@ -1,0 +1,25 @@
+# Swell angles
+
+What swell directions have gone with good and bad sessions, from the surf log. Updated Dec 14, 2026 from 3 rated sessions. It only describes the log: nothing here changes the report's rules.
+
+Directions are where the swell comes FROM, in degrees, the way Surfline lists them: 180° S · 202° SSW · 225° SW · 248° WSW · 270° W · 292° WNW · 315° NW. Primary is the biggest swell in the middle of the session, secondary the next biggest. These come from the Open-Meteo forecast for those hours, so they can differ a little from Surfline's numbers.
+
+## VFW
+
+- **Fun** (1 session): primary 292° (WNW) at 8s, secondary 258° (WSW) at 14s, 1.6ft.
+- **Not fun** (1 session): primary 282° (WNW) at 10s, secondary 292° (WNW) at 9s, 2.5ft.
+- **The rules want:** any direction (no swell angle rule yet).
+
+| Date | How it was | Primary | Secondary | Surf |
+|---|---|---|---|---|
+| Fri Dec 11 | not fun | 5.6ft 10s 282° WNW | 2.5ft 9s 292° WNW | ~8ft |
+| Sat Dec 12 | fun | 6.0ft 8s 292° WNW | 1.6ft 14s 258° WSW | ~7ft |
+
+## Central Ocean Beach
+
+- **Fun** (1 session): primary 288° (WNW) at 8s, secondary 191° (S) at 14s, 1.0ft.
+- **The rules want:** any direction (no swell angle rule yet).
+
+| Date | How it was | Primary | Secondary | Surf |
+|---|---|---|---|---|
+| Sun Dec 13 | fun | 4.3ft 8s 288° WNW | 1.0ft 14s 191° S | ~6ft |

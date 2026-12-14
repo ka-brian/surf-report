@@ -14,4 +14,4 @@ Worth watching (one session so far, or sessions disagree):
 The rules matched how it went on 0 of 1 session.
 
 Worth watching (one session so far, or sessions disagree):
-- Allow bigger short-period surf: `period.short_max_ft` 5 → 6. Sessions: Dec 13 (fun, 5.7ft at 8s).
+- Allow bigger short-period surf: `period.short_max_ft` 5 → 6.5. Sessions: Dec 13 (fun, 6.1ft at 8s).
