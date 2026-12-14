@@ -44,6 +44,9 @@ or forward the iMessage by hand.
 how it went, your own words, and what the report and the forecast data said for those
 hours. `rule-suggestions.md` compares the sessions with the rules in `spots.json` and
 suggests changes once a few sessions agree. Nothing changes on its own.
+`swell-angles.md` lists each spot's sessions with both swells' directions in degrees, and
+sums up which directions and periods went with fun, ok and not fun sessions, to read a
+Surfline forecast against.
 
 Log a session with one line: spot, time, how it went, and anything else you want kept.
 `VFW 7-8:30am, fun, Stretch` or `pleasure point yesterday 4pm, mushy, cole, vissla hood`.
@@ -67,5 +70,5 @@ Dates can be "yesterday", "saturday", "12/12" or left out for today; one time me
    time, the run fails and says what was missing (Actions tab).
 
 Run it by hand: `python log_session.py "VFW 7am, fun, Stretch"`, then
-`python suggest_rules.py`. `python log_session.py --fill` looks up conditions for entries
+`python suggest_rules.py` and `python swell_angles.py`. `python log_session.py --fill` looks up conditions for entries
 added by hand (it works for sessions up to about 3 months back).

@@ -5,10 +5,11 @@ One entry per session, in date order. Plain text, so it's easy to read and edit 
 The quick way to add one is a single line, like "NOB 7-8:30am, fun, Stretch" (see SETUP.md).
 log_session.py turns it into an entry: a header with date, spot, time and how it went
 (fun, ok or not fun), your line word for word, then what the report and the forecast data
-said for those hours: surf size, both swells, tide and how fast it moved, wind and gusts,
+said for those hours: surf size, both swells with their directions in degrees, tide and how fast it moved, wind and gusts,
 and water temperature. Current is kept when you mention it, only to see what goes with
 strong current days; the rules never use it. The "Data:" line is for suggest_rules.py, which compares your
-sessions with the rules and writes rule-suggestions.md. Tide is from the NOAA tide model.
+sessions with the rules and writes rule-suggestions.md, and for swell_angles.py, which
+writes swell-angles.md: which swell directions have worked at each spot. Tide is from the NOAA tide model.
 
 ---
 

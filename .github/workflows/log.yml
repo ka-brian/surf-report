@@ -4,7 +4,7 @@ name: Log a surf session
 #   - GitHub app: Actions > Log a surf session > Run workflow, then type the line
 #   - iPhone Shortcut: see "Surf log" in SETUP.md
 # It looks up that session's conditions, adds the entry to surf-log.md, and refreshes
-# rule-suggestions.md. Editing surf-log.md or spots.json by hand refreshes them too.
+# rule-suggestions.md and swell-angles.md. Editing surf-log.md or spots.json by hand refreshes them too.
 on:
   workflow_dispatch:
     inputs:
@@ -55,11 +55,14 @@ jobs:
       - name: Update rule suggestions
         run: python suggest_rules.py >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Update the swell angle record
+        run: python swell_angles.py > /dev/null
+
       - name: Save
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add surf-log.md rule-suggestions.md
+          git add surf-log.md rule-suggestions.md swell-angles.md
           if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
           git commit -q -m "Surf log: ${SESSION:-update conditions and suggestions}"
           git pull -q --rebase origin main
