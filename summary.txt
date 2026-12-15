@@ -1,15 +1,42 @@
-🏄 Surf · Sun Dec 13
+🏄 Surf · Mon Dec 14
+Best bet: VFW 6:45a–11:45a
 
 🌉 SF
-Swell 4ft 8s WNW + 2ft 11s SW
-✅ North Ocean Beach 6:45a–10:30a · ~5ft · tide 3.3→4.5 · wind 9 offshore; 2:30p–5p · ~5ft · tide 4.4→1.7 · wind 5 cross · crowd high
-✅ Bolinas 6:45a–4:15p · ~2ft · tide 3.3→2.7 · wind 0 onshore · crowd medium
-— Fort Point: too small (est 1.6ft max)
+Swell 4ft 9s WNW + 1ft 12s S · water 61°F, 4/3 Matuse
+
+✅ VFW · crowd medium · 5'11 fish
+• 6:45a–11:45a · ~5ft · tide 3.4→4.4 · wind 8 offshore
+• 3p–5p · ~5ft · tide 4.3→2.6 · wind 1 offshore
+
+✅ Kelly's · crowd medium · 5'11 fish
+• 6:45a–5p · ~5ft · tide 3.4→2.6 · wind 8 offshore
+
+✅ Bolinas · crowd low · groveler
+• 6:45a–5p · ~2ft · tide 3.4→2.6 · wind 3 cross
+
+✅ Central Ocean Beach · crowd medium · 6'2 Stretch
+• 4:15p–5p · ~5ft · tide 3.1→2.6 · wind 3 onshore
+
+— Fort Point: too small (est 1.5ft max)
 
 🌲 SANTA CRUZ
-Swell 6ft 8s WNW + 2ft 12s WSW
-— Waddell Creek: too big for the short period (est 6-7ft at 8-8s, limit 5ft under 10s)
-— Pleasure Point: too small (est 2.6ft max)
+Swell 6ft 9s WNW + 1ft 14s S · water 65°F, Vissla
 
-Mon: NOB 6:45a–5p (crowd medium) · Waddell 6:30a–10:30a, 2:30p–5p (crowd high) · Bolinas 6:45a–2:15p (crowd low)
+✅ Steamer Lane · crowd medium · 6'2 Stretch
+• 6:30a–5p · ~3-4ft · tide 3.3→2.2 · wind 4 cross
+• quieter 10:30a–2:30p (high tide, mid-length)
+
+✅ Waddell Creek · crowd medium · 6'2 Stretch
+• 6:30a–8:15a · ~5ft · tide 3.3→3.3 · wind 5 cross
+
+— Pleasure Point: too small (est 2.2ft max)
+
+Tomorrow (Tue)
+• VFW 6:45a–8:30a, 11:15a–2p, 2:45p–5p (crowd medium)
+• Kelly's 6:45a–8:30a, 11:15a–5p (crowd medium)
+• COB 11:15a–5p (crowd low)
+• Bolinas 6:45a–5p (crowd low)
+• Pleasure Point 1:15p–5p (crowd low)
+• Lane 6:30a–3:45p (crowd medium)
+
 Charts: https://ka-brian.github.io/surf-report/
