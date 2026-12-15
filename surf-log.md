@@ -43,3 +43,8 @@ Gear: 6'3 Cole (Batmobile), about right, more forgiving than the Stretch. 4/3 Ma
 Also checked: VFW afterwards as the high tide turned. Looked okay with a much easier paddle out, but Central was better. Thinking of VFW later today on a rising swell and falling tide.
 Conditions: surf about 6ft, swell 3.7ft 9s from 292° WNW + 1.2ft 13s from 186° S, tide 3.2→3.5ft rising (0.2ft an hour), wind 8mph offshore gusting 12, water 61°F; rules said no (chaotic).
 Data: spot=cob rating=fun surf=5.8-5.8 swell_ft=3.7 period=9 swell_dir=W swell_deg=292 swell2_ft=1.2 swell2_period=13 swell2_dir=S swell2_deg=186 tide=3.2-3.5 tide_rate=0.2 wind=8 gust=12 wind_class=offshore water_f=61 verdict=no fails=chaotic misses=rising_tide
+
+2026-12-14 Mon · VFW · about 2:45pm–5pm · not fun
+You said: So I serve GFW at 2:30 to around 5 or 3 to 5. And it was definitely smaller. There were some sections that people were seeming to have success with, but I largely did not have a lot of success. I was pretty cold in a Vsla. I used my Fish 511 34 liter, and I don't really know if it was the board's problem or just I was tired or what. But again, did not serve great. It's tough because there are these like weeks where there's surf every day, and then there's like another week where there's no surf. So I'm just trying to get as much time in the water as possible, but maybe I'm overdoing it.
+Size: definitely smaller than the morning. Some sections others made work, but not many waves for you. Tired after several days in a row and a morning session at Central.
+Gear: 5'11 fish (34L); unsure whether the board or being tired was the problem. Vissla, pretty cold.
