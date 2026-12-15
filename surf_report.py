@@ -48,6 +48,7 @@ def fetch_marine(lat, lon, days, past_days=0):
             "secondary_swell_wave_height", "secondary_swell_wave_period",
             "secondary_swell_wave_direction", "sea_level_height_msl",
             "wind_wave_height", "wind_wave_period", "wind_wave_direction",
+            "sea_surface_temperature",
         ]),
     })
     return d["hourly"]
@@ -360,6 +361,8 @@ def build_hours(spot, days, past_days=0):
                 "wind": lerp(wh["wind_speed_10m"][j], wh["wind_speed_10m"][j2], f),
                 "wind_dir": alerp(wh["wind_direction_10m"][j], wh["wind_direction_10m"][j2], f),
                 "gust": lerp(wh["wind_gusts_10m"][j], wh["wind_gusts_10m"][j2], f),
+                "water_f": (m["sea_surface_temperature"][i] * 9 / 5 + 32
+                            if m.get("sea_surface_temperature") and m["sea_surface_temperature"][i] is not None else None),
                 "temp": wh["temperature_2m"][j], "cloud": wh["cloud_cover"][j],
                 "rain": wh["precipitation_probability"][j], "wcode": wh["weather_code"][j],
                 # surfable: first light (~45 min before sunrise) until sunset
@@ -675,6 +678,25 @@ def add_water(pdf_days, water):
                            for sp, hs, ok, t, data in pdf_days[d]]
 
 
+def gear_pick(spot, hours):
+    """(board, wetsuit) for a spot's day from gear.py, or (None, wetsuit) with no window."""
+    import gear
+    wins = windows([h for h in hours if h["daylight"]])
+    temps = [h["water_f"] for h in hours if h["daylight"] and h.get("water_f") is not None]
+    suit = gear.wetsuit(sum(temps) / len(temps) if temps else None)
+    if not wins:
+        return None, suit
+    hs = [h for w in wins for h in w]
+    clean = (sum(h["status"] == "good" or h.get("wind_class") == "offshore" for h in hs) >= len(hs) / 2
+             and sum("jumbly" in h["misses"] for h in hs) < len(hs) / 2)
+    return gear.board(sum(h["surf"] for h in hs) / len(hs), clean, spot.get("point", False)), suit
+
+
+def water_temp(hours):
+    temps = [h["water_f"] for h in hours if h["daylight"] and h.get("water_f") is not None]
+    return round(sum(temps) / len(temps)) if temps else None
+
+
 def high_tide_spans(spot, hours):
     """For a busy spot (busy.high_tide_ft), the parts of its windows at or above that tide:
     fewer people surf it then, and a mid-length makes it fun. Returns span strings."""
@@ -721,7 +743,11 @@ def text_message(cfg, pdf_days, per_day, today, url="", water=None):
         groups.setdefault(entry[0].get("area") or entry[0]["name"], []).append(entry)
     for area, entries in groups.items():
         if area in labels:
-            lines += ["", labels[area].upper(), f"Swell {swell_line(entries[0][1])}"]
+            swell = f"Swell {swell_line(entries[0][1])}"
+            wt = water_temp(entries[0][1])
+            if wt is not None:
+                swell += f" · water {wt}°F, {gear_pick(entries[0][0], entries[0][1])[1]}"
+            lines += ["", labels[area].upper(), swell]
         wq = {e[0]["name"]: water[today][e[0]["name"]] for e in entries if e[0]["name"] in water.get(today, {})}
         if wq:
             names = ", ".join(short[n] for n in wq)
@@ -732,7 +758,8 @@ def text_message(cfg, pdf_days, per_day, today, url="", water=None):
             if ok:
                 crowd = text.partition(" · crowd ")[2]
                 wins = text_windows([h for h in all_hs if h["daylight"]])
-                lines += ["", f"✅ {spot['name']}{f' · crowd {crowd}' if crowd else ''}"]
+                board = gear_pick(spot, all_hs)[0]
+                lines += ["", f"✅ {spot['name']}{f' · crowd {crowd}' if crowd else ''} · {board}"]
                 lines += [f"• {w}" for w in wins]
                 quiet = high_tide_spans(spot, all_hs)
                 if quiet:
