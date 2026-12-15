@@ -1,0 +1,71 @@
+name: Log a surf session
+
+# Add a session from one line, like "VFW 7-8:30am, fun, Stretch":
+#   - GitHub app: Actions > Log a surf session > Run workflow, then type the line
+#   - iPhone Shortcut: see "Surf log" in SETUP.md
+# It looks up that session's conditions, adds the entry to surf-log.md, and refreshes
+# rule-suggestions.md and swell-angles.md. Editing surf-log.md or spots.json by hand refreshes them too.
+on:
+  workflow_dispatch:
+    inputs:
+      session:
+        description: 'One line: spot, time, how it was, board. Like "VFW 7-8:30am, fun, Stretch"'
+        required: true
+        type: string
+  push:
+    branches: [main]
+    paths: [surf-log.md, spots.json]
+
+permissions:
+  contents: write      # commit the log and the suggestions
+
+concurrency:
+  group: surf-log
+  cancel-in-progress: false
+
+jobs:
+  log:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TZ: America/Los_Angeles   # "today" and session times are local
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Add the session
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash   # with pipefail, so a line it can't read fails the run
+        env:
+          SESSION: ${{ inputs.session }}   # passed as data, never run as a command
+        run: |
+          {
+            echo '### Logged'
+            echo '```'
+            python log_session.py "$SESSION"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Look up conditions for entries that don't have them
+        run: python log_session.py --fill
+
+      - name: Update rule suggestions
+        run: python suggest_rules.py >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Update the swell angle record
+        run: python swell_angles.py > /dev/null
+
+      - name: Save
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add surf-log.md rule-suggestions.md swell-angles.md
+          if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
+          git commit -q -m "Surf log: ${SESSION:-update conditions and suggestions}"
+          git pull -q --rebase origin main
+          git push origin HEAD:main
+        env:
+          SESSION: ${{ inputs.session }}

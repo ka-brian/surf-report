@@ -1,13 +1,13 @@
 {
-  "_help": "Heights in ft, wind in mph, directions in degrees the swell/wind comes FROM. Wind is classed by its angle to offshore_from: within 45 deg = offshore, 45-135 = cross-shore, beyond = onshore. Offshore: good up to offshore_good_mph, workable up to offshore_max_mph. Cross/onshore: good up to 60% of the max, workable up to the max. Under 5 mph is always fine. 'est surf' = swell height x period factor x exposure; tune 'exposure' so est surf matches the MIDDLE of Surfline's range (e.g. Surfline 8-12 -> 10). size.max_ft is a hard limit (no marginal buffer). tide_time_offset_min: minutes the spot's tide runs relative to tide_station (negative = earlier). Tides are computed from stations/<id>.json (NOAA harmonic constants); Waddell uses Monterey (Santa Cruz has no harmonics). Gusts never rule out an hour, but downgrade it to 'workable' when gusts reach gust_soft_mph or exceed the steady wind by gust_spread_mph. Fort Point offshore = SSW (shore along Marine Dr faces north). period: when the swell period is under short_below_s, surf bigger than short_max_ft counts as chaotic (fail); smaller short-period surf is workable but never a star. size.good_max_ft (optional): above this is workable but not a star. swell_dir_preferred is met if ANY swell of at least swell_dir_min_ft comes from that range. mixed_swell: when the second-biggest swell is at least min_ft and min_ratio of the biggest, from a direction more than min_angle away, the hour is workable but not a star. tide.prefer: 'falling' or 'rising' (the other direction is workable but not a star). tide.min_ft / good_above_ft (optional): for spots that want more water; below min_ft fails, below good_above_ft is workable but not a star. jumble (optional): a short-period swell or wind swell (period under short_below_s) stacked on a longer main swell, from any direction. When its height is at least min_ft and min_ratio of the main swell, the hour is labelled jumbly: workable but not a star. At max_ratio or more (as big as the main swell) it fails. text_only_if_window (optional): leave the spot out of the group text on days with no window (it still shows on the page). area / areas: spots that share an area count together for the crowd estimate (if only one spot in an area has a window that day, it gets more crowded). Surf of 3-6ft in a window raises its crowd level, over 6ft lowers it. The group text lists spots by area, with the area's swell (from the first spot of that area here) shown once on its own line; areas maps each area to its header in the text (shown in capitals). water_quality (optional): flag likely sewer runoff from rain (SF's combined sewers): more than 1in of rain in 24 hours, until 24 hours after it stops. The rule lives in water_quality.py so it can be swapped out. It adds a warning and never removes a window. point (optional): a point break, where the fish works from 3ft on clean days (board and wetsuit picks live in gear.py). short (optional): shorter name for the next-day line of the text. wind_obs: NDBC station whose latest wind reading is shown next to today's forecast (a reality check; not used for scoring).",
+  "_help": "Heights in ft, wind in mph, directions in degrees the swell/wind comes FROM. Wind is classed by its angle to offshore_from: within 45 deg = offshore, 45-135 = cross-shore, beyond = onshore. Offshore: good up to offshore_good_mph, workable up to offshore_max_mph. Cross/onshore: good up to 60% of the max, workable up to the max. Under 5 mph is always fine. 'est surf' = swell height x period factor x exposure; tune 'exposure' so est surf matches the MIDDLE of Surfline's range (e.g. Surfline 8-12 -> 10). size.max_ft is a hard limit (no marginal buffer). tide_time_offset_min: minutes the spot's tide runs relative to tide_station (negative = earlier). Tides are computed from stations/<id>.json (NOAA harmonic constants); Waddell uses Monterey (Santa Cruz has no harmonics). Gusts never rule out an hour, but downgrade it to 'workable' when gusts reach gust_soft_mph or exceed the steady wind by gust_spread_mph. Fort Point offshore = SSW (shore along Marine Dr faces north). period: when the swell period is under short_below_s, surf bigger than short_max_ft counts as chaotic (fail); smaller short-period surf is workable but never a star. period.low_tide_ft / low_tide_max_ft (optional): below that tide the short-period limit rises to low_tide_max_ft (a low tide makes short-period surf break cleaner). size.good_max_ft (optional): above this is workable but not a star. swell_dir_preferred is met if ANY swell of at least swell_dir_min_ft comes from that range. mixed_swell: when the second-biggest swell is at least min_ft and min_ratio of the biggest, from a direction more than min_angle away, the hour is workable but not a star. tide.prefer: 'falling' or 'rising' (the other direction is workable but not a star). tide.min_ft / good_above_ft (optional): for spots that want more water; below min_ft fails, below good_above_ft is workable but not a star. jumble (optional): a short-period swell or wind swell (period under short_below_s) stacked on a longer main swell, from any direction. When its height is at least min_ft and min_ratio of the main swell, the hour is labelled jumbly: workable but not a star. At max_ratio or more (as big as the main swell) it fails. text_only_if_window (optional): leave the spot out of the group text on days with no window (it still shows on the page). area / areas: spots that share an area count together for the crowd estimate (if only one spot in an area has a window that day, it gets more crowded). Surf of 3-6ft in a window raises its crowd level, over 6ft lowers it. The group text lists spots by area, with the area's swell (from the first spot of that area here) shown once on its own line; areas maps each area to its header in the text (shown in capitals). water_quality (optional): flag likely sewer runoff from rain (SF's combined sewers): more than 1in of rain in 24 hours, until 24 hours after it stops. The rule lives in water_quality.py so it can be swapped out. It adds a warning and never removes a window. point (optional): a point break, where the fish works from 3ft on clean days (board and wetsuit picks live in gear.py). short (optional): shorter name for the next-day line of the text. busy.high_tide_ft (optional): a crowded spot where fewer people surf at higher tides; the text notes the part of a window at or above that tide as a fewer-people, mid-length option. wind_obs: NDBC station whose latest wind reading is shown next to today's forecast (a reality check; not used for scoring). drive_min: one-way drive from home in minutes; the ranking and best bet take an hour of workable surf off for every hour of round-trip driving. rank_bonus (optional): hours added to a spot's ranking for being a better wave than its window alone shows. crowd_magnet (optional): when this is the only spot in its area with a window, its crowd level goes up two steps instead of one.",
   "areas": {"sf": "🌉 SF", "santa_cruz": "🌲 Santa Cruz"},
   "spots": [
     {
       "id": "nob",
-      "name": "North Ocean Beach",
+      "name": "VFW",
       "water_quality": true,
       "area": "sf",
-      "short": "NOB",
+      "short": "VFW",
       "wind_point": [
         37.772,
         -122.511
@@ -20,7 +20,7 @@
       "tide_time_offset_min": -35,
       "msl_above_mllw_ft": 3.1,
       "tide": {
-        "max_ft": 4.5,
+        "max_ft": 4.0,
         "good_below_ft": 3.5,
         "prefer": "falling"
       },
@@ -40,7 +40,65 @@
         "gust_soft_mph": 25,
         "gust_spread_mph": 12
       },
-      "notes": "Prefers a dropping, lower tide; high tide bogs it down. Sensitive to period. Max ~7-9ft Surfline (8-10 is too big); comfortable up to ~5-7. Exposure calibrated 2026-12-07: 7ft@11s W = Surfline 8-12. Short-period swell stacked on the main swell makes it jumbly (2026-12-11 2pm: 5ft 10s + 4ft 6s, good wind, decent but jumbly).",
+      "notes": "Prefers a dropping, lower tide; high tide bogs it down. Sensitive to period. Max ~7-9ft Surfline (8-10 is too big); comfortable up to ~5-7. Exposure calibrated 2026-12-07: 7ft@11s W = Surfline 8-12. Short-period swell stacked on the main swell makes it jumbly (2026-12-11 2pm: 5ft 10s + 4ft 6s, good wind, decent but jumbly). 2026-12-11 1-2:30pm on a 5.0-3.1ft tide: waves not really breaking, so max tide lowered to 4ft. 2026-12-12 4-5:20pm on a 1.8-0.3ft tide: about 5-7ft, 8s, jumbly but clean for a while and fun, so on a low tide the short-period size limit is 7.5ft.",
+      "period": {
+        "short_below_s": 10,
+        "short_max_ft": 5,
+        "low_tide_ft": 2.5,
+        "low_tide_max_ft": 7.5
+      },
+      "mixed_swell": {
+        "min_ft": 2,
+        "min_ratio": 0.6,
+        "min_angle": 45
+      },
+      "wind_obs": {
+        "station": "46026",
+        "label": "SF buoy, 18nm out"
+      },
+      "jumble": {
+        "short_below_s": 9,
+        "min_ft": 2.5,
+        "min_ratio": 0.5,
+        "max_ratio": 1.0
+      },
+      "drive_min": 10
+    },
+    {
+      "id": "kellys",
+      "name": "Kelly's",
+      "water_quality": true,
+      "area": "sf",
+      "short": "Kelly's",
+      "wind_point": [37.774, -122.512],
+      "marine_point": [37.778, -122.53],
+      "tide_station": "9414290",
+      "tide_time_offset_min": -35,
+      "msl_above_mllw_ft": 3.1,
+      "tide": {
+        "max_ft": 4.5,
+        "good_below_ft": 3.5,
+        "prefer": "falling"
+      },
+      "size": {
+        "min_ft": 2,
+        "max_ft": 8,
+        "exposure": 1.2,
+        "good_max_ft": 6
+      },
+      "swell_dir_preferred": [170, 240],
+      "swell_dir_min_ft": 2,
+      "text_only_if_window": true,
+      "wind": {
+        "offshore_from": 85,
+        "offshore_good_mph": 15,
+        "offshore_max_mph": 20,
+        "cross_max_mph": 12,
+        "onshore_max_mph": 10,
+        "gust_soft_mph": 25,
+        "gust_spread_mph": 12
+      },
+      "notes": "The northernmost peak of Ocean Beach, at Kelly's Cove. Said to work mostly on south swells, and some days it is packed while nobody surfs VFW; not confirmed yet, which the log is meant to test. For now it only differs from VFW by wanting a south swell (170-240, at least 2ft) for a star. Everything else is copied from VFW until the log says otherwise.",
       "period": {
         "short_below_s": 10,
         "short_max_ft": 5
@@ -59,7 +117,68 @@
         "min_ft": 2.5,
         "min_ratio": 0.5,
         "max_ratio": 1.0
-      }
+      },
+      "drive_min": 10
+    },
+    {
+      "id": "cob",
+      "name": "Central Ocean Beach",
+      "water_quality": true,
+      "area": "sf",
+      "short": "COB",
+      "wind_point": [
+        37.76,
+        -122.51
+      ],
+      "marine_point": [
+        37.76,
+        -122.53
+      ],
+      "tide_station": "9414290",
+      "tide_time_offset_min": -35,
+      "msl_above_mllw_ft": 3.1,
+      "tide": {
+        "max_ft": 4.5,
+        "good_below_ft": 3.5,
+        "prefer": "falling"
+      },
+      "size": {
+        "min_ft": 2,
+        "max_ft": 8,
+        "exposure": 1.4,
+        "good_max_ft": 7
+      },
+      "swell_dir_preferred": null,
+      "wind": {
+        "offshore_from": 85,
+        "offshore_good_mph": 15,
+        "offshore_max_mph": 20,
+        "cross_max_mph": 12,
+        "onshore_max_mph": 10,
+        "gust_soft_mph": 25,
+        "gust_spread_mph": 12
+      },
+      "notes": "Like North Ocean Beach but a bit bigger (2026-12-13: about 5-7ft at Central while most of the beach was 4-6), with a much longer, punishing paddle out and often strong current. Many people rate it better than North OB on classic days. Exposure is a first guess, 1.4 against North OB's 1.2; check it against Surfline. Other rules copied from North OB until the log says otherwise.",
+      "period": {
+        "short_below_s": 10,
+        "short_max_ft": 5
+      },
+      "mixed_swell": {
+        "min_ft": 2,
+        "min_ratio": 0.6,
+        "min_angle": 45
+      },
+      "wind_obs": {
+        "station": "46026",
+        "label": "SF buoy, 18nm out"
+      },
+      "jumble": {
+        "short_below_s": 9,
+        "min_ft": 2.5,
+        "min_ratio": 0.5,
+        "max_ratio": 1.0
+      },
+      "drive_min": 10
     },
     {
       "id": "fp",
@@ -106,7 +225,8 @@
         "station": "FTPC1",
         "label": "Fort Point sensor",
         "at_spot": true
-      }
+      },
+      "drive_min": 15
     },
     {
       "id": "deadmans",
@@ -158,7 +278,10 @@
         "station": "FTPC1",
         "label": "Fort Point sensor",
         "at_spot": true
-      }
+      },
+      "drive_min": 5,
+      "rank_bonus": 1,
+      "crowd_magnet": true
     },
     {
       "id": "waddell",
@@ -212,7 +335,8 @@
       "wind_obs": {
         "station": "46012",
         "label": "Half Moon Bay buoy"
-      }
+      },
+      "drive_min": 75
     },
     {
       "id": "bolinas",
@@ -265,11 +389,13 @@
       "wind_obs": {
         "station": "46026",
         "label": "SF buoy, 18nm out"
-      }
+      },
+      "drive_min": 60
     },
     {
       "id": "pleasure",
       "point": true,
+      "busy": {"high_tide_ft": 4.0},
       "name": "Pleasure Point",
       "area": "santa_cruz",
       "wind_point": [
@@ -322,7 +448,69 @@
       "wind_obs": {
         "station": "46042",
         "label": "Monterey Bay buoy"
-      }
+      },
+      "drive_min": 90
+    },
+    {
+      "id": "lane",
+      "point": true,
+      "name": "Steamer Lane",
+      "short": "Lane",
+      "area": "santa_cruz",
+      "text_only_if_window": true,
+      "wind_point": [
+        36.951,
+        -122.026
+      ],
+      "marine_point": [
+        36.93,
+        -122.03
+      ],
+      "tide_station": "9413450",
+      "msl_above_mllw_ft": 2.9,
+      "tide": {
+        "min_ft": -1.0,
+        "max_ft": 6.5,
+        "good_below_ft": 4.5
+      },
+      "size": {
+        "min_ft": 3,
+        "max_ft": 8,
+        "exposure": 0.7,
+        "good_max_ft": 6
+      },
+      "swell_dir_preferred": [
+        200,
+        300
+      ],
+      "wind": {
+        "offshore_from": 10,
+        "offshore_good_mph": 15,
+        "offshore_max_mph": 20,
+        "cross_max_mph": 14,
+        "onshore_max_mph": 10,
+        "gust_soft_mph": 25,
+        "gust_spread_mph": 12
+      },
+      "busy": {
+        "high_tide_ft": 4.0
+      },
+      "notes": "Right point, the most crowded spot in Santa Cruz. Your tip (2026-12-12): at higher tides far fewer people surf it, and a mid-length is fun. Exposure 0.7 is an uncalibrated guess (more open to W/NW swell than Pleasure Point); tide uses Monterey with no offset. Only shows in the text on days it has a window.",
+      "period": {
+        "short_below_s": 10,
+        "short_max_ft": 4
+      },
+      "mixed_swell": {
+        "min_ft": 2,
+        "min_ratio": 0.6,
+        "min_angle": 45
+      },
+      "swell_dir_min_ft": 2,
+      "wind_obs": {
+        "station": "46042",
+        "label": "Monterey Bay buoy"
+      },
+      "drive_min": 90
     }
   ]
 }

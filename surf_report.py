@@ -38,9 +38,10 @@ def get_json(url, params, timeout=25, tries=5):
     raise RuntimeError(f"fetch failed: {url} ({last})")
 
 
-def fetch_marine(lat, lon, days):
+def fetch_marine(lat, lon, days, past_days=0):
     d = get_json("https://marine-api.open-meteo.com/v1/marine", {
         "latitude": lat, "longitude": lon, "timezone": TZ, "forecast_days": days,
+        "past_days": past_days,
         "length_unit": "imperial",
         "hourly": ",".join([
             "swell_wave_height", "swell_wave_period", "swell_wave_direction",
@@ -53,9 +54,10 @@ def fetch_marine(lat, lon, days):
     return d["hourly"]
 
 
-def fetch_wind(lat, lon, days):
+def fetch_wind(lat, lon, days, past_days=0):
     d = get_json("https://api.open-meteo.com/v1/forecast", {
         "latitude": lat, "longitude": lon, "timezone": TZ, "forecast_days": days,
+        "past_days": past_days,
         "wind_speed_unit": "mph", "temperature_unit": "fahrenheit",
         "hourly": "wind_speed_10m,wind_direction_10m,wind_gusts_10m,"
                   "temperature_2m,cloud_cover,precipitation_probability,weather_code",
@@ -63,7 +65,7 @@ def fetch_wind(lat, lon, days):
     })
     h = d["hourly"]
     try:
-        h = _pick_wind_models(h, lat, lon, days)
+        h = _pick_wind_models(h, lat, lon, days, past_days)
     except Exception as e:  # noqa: BLE001  (keep Open-Meteo's default model)
         print(f"wind model blend unavailable, using default: {e}")
     return h, d["daily"]
@@ -76,9 +78,10 @@ BLEND_MODELS = ("gfs_seamless", "ecmwf_ifs025", "ncep_nbm_conus")
 WIND_SOURCE = "wind: HRRR today, HRRR+ECMWF+NBM average after"
 
 
-def _pick_wind_models(h, lat, lon, days):
+def _pick_wind_models(h, lat, lon, days, past_days=0):
     d = get_json("https://api.open-meteo.com/v1/forecast", {
         "latitude": lat, "longitude": lon, "timezone": TZ, "forecast_days": days,
+        "past_days": past_days,
         "wind_speed_unit": "mph", "models": ",".join(BLEND_MODELS),
         "hourly": "wind_speed_10m,wind_direction_10m,wind_gusts_10m",
     })["hourly"]
@@ -188,6 +191,13 @@ def wind_check(spot, speed, wind_dir):
     return c, {"pass": "ok", "marginal": "marginal", "fail": "bad"}[check_max(speed, lim)]
 
 
+def short_limit(per, tide):
+    """Biggest short-period surf that still works; a low tide raises it (low_tide_ft)."""
+    if per.get("low_tide_ft") is not None and tide < per["low_tide_ft"]:
+        return per["low_tide_max_ft"]
+    return per["short_max_ft"]
+
+
 def score_hour(spot, h):
     """Return (status, fails, misses). status in {'good','ok','no'}."""
     fails, misses = [], []
@@ -225,7 +235,7 @@ def score_hour(spot, h):
 
     per = spot.get("period")
     if per and h["swell_p"] and h["swell_p"] < per["short_below_s"]:
-        r = check_max(h["surf"], per["short_max_ft"])
+        r = check_max(h["surf"], short_limit(per, h["tide"]))
         if r == "fail":
             fails.append("chaotic")
         elif r == "marginal":
@@ -280,10 +290,11 @@ def score_hour(spot, h):
     return ("good" if not misses else "ok"), fails, misses
 
 
-def build_hours(spot, days):
-    """Records every STEP_MIN minutes for the forecast range. Daylight ones get a status."""
-    m = fetch_marine(*spot["marine_point"], days)
-    wh, daily = fetch_wind(*spot["wind_point"], days)
+def build_hours(spot, days, past_days=0):
+    """Records every STEP_MIN minutes for the forecast range. Daylight ones get a status.
+    past_days > 0 also covers earlier days (the surf log uses this to look up a session)."""
+    m = fetch_marine(*spot["marine_point"], days, past_days)
+    wh, daily = fetch_wind(*spot["wind_point"], days, past_days)
 
     tide_src = "NOAA harmonic constants (computed locally)"
     try:
@@ -436,7 +447,9 @@ def describe_day(spot, hours):
         per = spot["period"]
         return False, (f"too big for the short period (est {rng(sizes)}ft at "
                        f"{min(h['swell_p'] for h in hours):.0f}-{max(h['swell_p'] for h in hours):.0f}s, "
-                       f"limit {per['short_max_ft']}ft under {per['short_below_s']}s)")
+                       f"limit {per['short_max_ft']}ft under {per['short_below_s']}s"
+                       + (f", {per['low_tide_max_ft']}ft below a {per['low_tide_ft']}ft tide" if per.get("low_tide_ft") is not None else "")
+                       + ")")
     if all("wind" in h["fails"] for h in hours):
         return False, f"blown out all day ({min(h['wind'] for h in hours):.0f}+ mph)"
     return False, blocker_timeline(hours)
@@ -537,12 +550,13 @@ CROWD = ("low", "medium", "high")
 CROWD_SIZE_FT = (3, 6)  # surf in this range draws the most people; bigger thins them out
 
 
-def crowd_level(d, good_in_area, spots_in_area, surf_ft=None):
+def crowd_level(d, good_in_area, spots_in_area, surf_ft=None, magnet=False):
     """One point for a weekend or holiday, one for being the only spot in its area with a
-    window, one for fun-size surf (3-6ft). Surf over 6ft takes a point off."""
+    window (two for a crowd_magnet spot, which everyone heads to when it's the only one
+    working), one for fun-size surf (3-6ft). Surf over 6ft takes a point off."""
     pts = int(d.weekday() >= 5 or d in holidays(d.year))
     if good_in_area == 1 and spots_in_area > 1:
-        pts += 1
+        pts += 2 if magnet else 1
     if surf_ft is not None:
         lo, hi = CROWD_SIZE_FT
         if surf_ft > hi:
@@ -561,6 +575,7 @@ def window_surf(hours):
 def add_crowds(cfg, per_day, pdf_days):
     """Append ' · crowd <level>' to each day's windows (text + page). Never removes a window."""
     area = {sp["name"]: sp.get("area", sp["id"]) for sp in cfg["spots"]}
+    magnet = {sp["name"]: sp.get("crowd_magnet", False) for sp in cfg["spots"]}
     size = {}
     for a in area.values():
         size[a] = size.get(a, 0) + 1
@@ -570,7 +585,7 @@ def add_crowds(cfg, per_day, pdf_days):
             if ok:
                 good[area[name]] = good.get(area[name], 0) + 1
         surf = {sp["name"]: window_surf(hs) for sp, hs, ok, *_ in pdf_days.get(d, []) if ok}
-        tags = {name: crowd_level(d, good[area[name]], size[area[name]], surf.get(name))
+        tags = {name: crowd_level(d, good[area[name]], size[area[name]], surf.get(name), magnet[name])
                 for name, ok, _ in entries if ok}
         per_day[d] = [(n, ok, f"{t} · crowd {tags[n]}" if ok else t) for n, ok, t in entries]
         if d in pdf_days:
@@ -579,16 +594,16 @@ def add_crowds(cfg, per_day, pdf_days):
 
 
 def text_windows(hours):
-    """Group-text form of a day's windows: '3:45p–5p · ~2ft · tide 3.0→1.6 · wind 8 onshore'.
+    """Group-text form of a day's windows, one per line: '3:45p–5p · ~2ft · tide 3.0→1.6 · wind 8 onshore'.
     The swell is left out because the area line above it already gives it."""
-    parts = []
+    out = []
     for w in windows(hours):
         f = window_facts(w)
         h0 = f["h0"]
-        parts.append(
+        out.append(
             f"{f['span']}{' ★' if f['star'] else ''} · ~{f['size']}ft · tide {f['tide']} · "
             f"wind {h0['wind']:.0f} {h0['wind_class']}{' · jumbly' if f['jumbly'] else ''}")
-    return "; ".join(parts)
+    return out
 
 
 def swell_line(hours):
@@ -599,6 +614,39 @@ def swell_line(hours):
     sws = sorted(h["swells"], key=lambda sw: -sw["h"])
     out = [f"{sw['h']:.0f}ft {sw['p']:.0f}s {compass16(sw['dir'])}" for sw in sws if round(sw["h"]) >= 1]
     return " + ".join(out[:2]) or "flat"
+
+
+def window_score(w):
+    """Hours in a window, with ★ hours counting double. Used to rank spots and pick a best bet."""
+    return sum(2 if h["status"] == "good" else 1 for h in w) * STEP_MIN / 60
+
+
+def best_window(hours):
+    """(score of the whole day, best single window or None) from a day's hours."""
+    wins = windows([h for h in hours if h["daylight"]])
+    if not wins:
+        return 0, None
+    return sum(window_score(w) for w in wins), max(wins, key=window_score)
+
+
+SESSION_H = 3  # a window longer than this doesn't make a better session
+
+
+def rank_value(spot, hours, crowd=None):
+    """How good a trip this spot is today, in hours of workable surf (★ hours count double).
+    Only the best SESSION_H hours of the best window count. Every hour of round-trip driving
+    (drive_min in spots.json, one way) takes an hour off, rank_bonus adds the spot's own
+    edge, and a high crowd takes half an hour off. Spots with no window rank below 0."""
+    _, w = best_window(hours)
+    if not w:
+        return -99 - spot.get("drive_min", 0) / 60
+    best = sorted(w, key=lambda h: h["status"] != "good")[:SESSION_H * 60 // STEP_MIN]
+    value = window_score(best)  # the best SESSION_H hours of the window
+    value -= 2 * spot.get("drive_min", 0) / 60
+    value += spot.get("rank_bonus", 0)
+    if crowd == "high":
+        value -= 0.5
+    return value
 
 
 WATER_SEP = " · ⚠ "
@@ -649,11 +697,23 @@ def water_temp(hours):
     return round(sum(temps) / len(temps)) if temps else None
 
 
+def high_tide_spans(spot, hours):
+    """For a busy spot (busy.high_tide_ft), the parts of its windows at or above that tide:
+    fewer people surf it then, and a mid-length makes it fun. Returns span strings."""
+    thr = (spot.get("busy") or {}).get("high_tide_ft")
+    if thr is None:
+        return []
+    hs = [dict(h, status=h["status"] if h["tide"] >= thr else "no") for h in hours if h["daylight"]]
+    return [window_facts(w)["span"] for w in windows(hs)]
+
+
 def text_message(cfg, pdf_days, per_day, today, url="", water=None):
     """Group-text version. The first line carries the date ('Fri Dec 11'), which the
     phone Shortcut checks so a stale report never gets sent. Spots are grouped by area:
-    a blank line and a header per area, the area's swell once, then a short line per spot,
-    working spots first. water is {day: {spot name: note}} from water_quality; it adds
+    a blank line and a header per area, the area's swell once, then each working spot on
+    its own line with a bullet per window, best first (see rank_value), then the spots that
+    don't work. A best-bet line under the date names the top spot's best window.
+    water is {day: {spot name: note}} from water_quality; it adds
     one warning line per area."""
     water = water or {}
     short = {sp["name"]: sp.get("short", sp["name"]) for sp in cfg["spots"]}
@@ -666,6 +726,18 @@ def text_message(cfg, pdf_days, per_day, today, url="", water=None):
     labels = cfg.get("areas", {})
     lines = [f"🏄 Surf · {today:%a %b %-d}"]
     todays = pdf_days.get(today, [])
+    rank = {e[0]["name"]: rank_value(e[0], e[1], e[3].split(WATER_SEP)[0].partition(" · crowd ")[2] or None)
+            for e in todays}
+    wet_today = water.get(today, {})
+    # spots with a water warning only win the best bet when nothing else works
+    top = max((e for e in todays if e[2]), default=None,
+              key=lambda e: (e[0]["name"] not in wet_today, rank[e[0]["name"]]))
+    if top:
+        f = window_facts(best_window(top[1])[1])
+        wet = " ⚠ water" if top[0]["name"] in wet_today else ""
+        lines.append(f"Best bet: {top[0]['name']} {f['span']}{' ★' if f['star'] else ''}{wet}")
+    else:
+        lines.append("Best bet: nothing workable today")
     groups = {}  # area -> list of (spot, all_hs, ok, text, data), in spots.json order
     for entry in todays:
         groups.setdefault(entry[0].get("area") or entry[0]["name"], []).append(entry)
@@ -680,30 +752,34 @@ def text_message(cfg, pdf_days, per_day, today, url="", water=None):
         if wq:
             names = ", ".join(short[n] for n in wq)
             lines.append(f"⚠ Water poor at {names} ({next(iter(wq.values()))})")
-        for spot, all_hs, ok, text, _ in sorted(entries, key=lambda e: not e[2]):
+        nope = []
+        for spot, all_hs, ok, text, _ in sorted(entries, key=lambda e: -rank[e[0]["name"]]):
             text = text.split(WATER_SEP)[0]  # the water note gets its own line above
             if ok:
                 crowd = text.partition(" · crowd ")[2]
-                body = text_windows([h for h in all_hs if h["daylight"]]) if area in labels else text
-                if crowd and area in labels:
-                    body += f" · crowd {crowd}"
-                if area in labels:
-                    body += f" · {gear_pick(spot, all_hs)[0]}"
-                lines.append(f"✅ {spot['name']} {body}" if area in labels else f"✅ {spot['name']}: {body}")
+                wins = text_windows([h for h in all_hs if h["daylight"]])
+                board = gear_pick(spot, all_hs)[0]
+                lines += ["", f"✅ {spot['name']}{f' · crowd {crowd}' if crowd else ''} · {board}"]
+                lines += [f"• {w}" for w in wins]
+                quiet = high_tide_spans(spot, all_hs)
+                if quiet:
+                    lines.append(f"• quieter {', '.join(quiet)} (high tide, mid-length)")
             elif not spot.get("text_only_if_window"):  # those only appear on days they work
-                lines.append(f"— {spot['name']}: {text}")
+                nope.append(f"— {spot['name']}: {text}")
+        if nope:
+            lines += [""] + nope
     shown = {e[0]["name"] for e in todays}
-    for name, ok, text in per_day.get(today, []):  # spots whose forecast failed
-        if name not in shown:
-            lines.append(f"— {name}: {text}")
+    failed = [f"— {name}: {text}" for name, ok, text in per_day.get(today, []) if name not in shown]
+    if failed:  # spots whose forecast failed
+        lines += [""] + failed
     tmrw = today + timedelta(days=1)
     if tmrw in per_day:
         wet = water.get(tmrw, {})
-        good = [f"{short.get(n, n)} {windows_only(t)}{' ⚠ water' if n in wet else ''}"
+        good = [f"• {short.get(n, n)} {windows_only(t)}{' ⚠ water' if n in wet else ''}"
                 for n, ok, t in per_day[tmrw] if ok]
-        lines += ["", f"{tmrw:%a}: " + (" · ".join(good) if good else "nothing workable")]
+        lines += ["", f"Tomorrow ({tmrw:%a})"] + (good or ["• nothing workable"])
     if url:
-        lines.append(f"Charts: {url}")
+        lines += ["", f"Charts: {url}"]
     return "\n".join(lines)
 
 
@@ -825,7 +901,7 @@ def main():
     if not args.no_notify:
         todays = per_day.get(today, [])
         short = " · ".join(
-            f"{n.split()[0] if n != 'North Ocean Beach' else 'NOB'} "
+            f"{n.split()[0]} "
             f"{t.split(' (')[0].split(';')[0] if ok else '✗'}" for n, ok, t in todays)
         subprocess.run(["osascript", "-e",
                         'on run argv\ndisplay notification (item 1 of argv) with title "Surf today" '
