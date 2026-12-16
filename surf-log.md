@@ -59,3 +59,9 @@ Gear: 6'3 Cole (Batmobile). 4/3 Matuse, quite warm.
 Also surfed: drifted from Kelly's all the way down to the end of VFW. A particularly consistent sandbar just south of Kelly's.
 Conditions: surf about 7ft, swell 4.7ft 11s from 294° WNW + 1.6ft 10s from 192° SSW, tide 3.9→2.6ft falling (0.8ft an hour), wind 6mph cross gusting 10, water 62°F; rules said workable (on the big side, no swell from the preferred direction, tide a bit high).
 Data: spot=kellys rating=fun surf=6.9-6.9 swell_ft=4.7 period=11 swell_dir=NW swell_deg=294 swell2_ft=1.6 swell2_period=10 swell2_dir=S swell2_deg=192 tide=3.9-2.6 tide_rate=0.8 wind=6 gust=10 wind_class=cross water_f=62 verdict=ok fails= misses=on_the_big_side,no_swell_from_the_preferred_direction,tide_a_bit_high
+
+2026-12-16 Wed · VFW · about 6:35am–8:20am · fun
+You said: Surf log for today, I surfed at like North VFW, and it was really awesome. Just like really great conditions in general. Probably one of the best days that I've had this year. I surfed from first light until about 8:20 or so. Used my 6'3" Batmobile Cole board. Great day.
+Size: really great conditions in general; one of the best days this year.
+Gear: 6'3 Cole (Batmobile).
+Also surfed: the north end of VFW. Started at first light (about 6:35am, 45 minutes before sunrise).
