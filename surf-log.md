@@ -51,3 +51,9 @@ Size: definitely smaller than the morning. Fairly decent waves, but jumbled: lot
 Gear: 5'11 fish (34L); unsure whether the board or being tired was the problem. Vissla, pretty cold.
 Conditions: surf about 5ft, swell 3.5ft 10s from 293° WNW + 1.3ft 9s from 202° SSW, tide 4.5→2.3ft falling (1.0ft an hour), wind 2mph onshore gusting 5, water 61°F; rules said workable (short period, tide a bit high).
 Data: spot=nob rating=ok surf=4.6-4.8 swell_ft=3.5 period=10 swell_dir=NW swell_deg=293 swell2_ft=1.3 swell2_period=9 swell2_dir=SW swell2_deg=202 tide=4.5-2.3 tide_rate=1.0 wind=2 gust=5 wind_class=onshore water_f=61 verdict=ok fails= misses=short_period,tide_a_bit_high
+
+2026-12-15 Tue · Kelly's · 4pm–5:30pm · fun
+You said: Here's my surf log for today. I surfed I started at Kelly's at 3 o'clock. Or rather, at 4 o'clock. And I surfed until 5:30, and I surfed all the way down to the end of VFW. Today was a lot of fun. Definitely longer period. But there was a lot of really fun waves out there, and it got pretty sizable towards the end of the session. I rode my Batmobile, the Cole 6.3. Wore my Matus, and it was quite warm in it. There was a spot near Kelly's that was particularly consistent sandbar. It was like just south of Kelly's.
+Size: lots of really fun waves on a longer period; got pretty sizable toward the end.
+Gear: 6'3 Cole (Batmobile). 4/3 Matuse, quite warm.
+Also surfed: drifted from Kelly's all the way down to the end of VFW. A particularly consistent sandbar just south of Kelly's.
