@@ -65,3 +65,5 @@ You said: Surf log for today, I surfed at like North VFW, and it was really awes
 Size: really great conditions in general; one of the best days this year.
 Gear: 6'3 Cole (Batmobile).
 Also surfed: the north end of VFW. Started at first light (about 6:35am, 45 minutes before sunrise).
+Conditions: surf about 6–7ft, swell 4.8ft 10s from 291° WNW + 1.2ft 16s from 196° SSW, tide 4.2→3.1ft falling (0.6ft an hour), wind 9mph offshore gusting 14, water 61°F; rules said no (chaotic).
+Data: spot=nob rating=fun surf=6.5-6.6 swell_ft=4.8 period=10 swell_dir=W swell_deg=291 swell2_ft=1.2 swell2_period=16 swell2_dir=S swell2_deg=196 tide=4.2-3.1 tide_rate=0.6 wind=9 gust=14 wind_class=offshore water_f=61 verdict=no fails=chaotic misses=on_the_big_side,tide_a_bit_high
