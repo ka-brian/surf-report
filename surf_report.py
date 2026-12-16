@@ -707,77 +707,219 @@ def high_tide_spans(spot, hours):
     return [window_facts(w)["span"] for w in windows(hs)]
 
 
+def wind_word(hs):
+    """'offshore', 'cross 11mph' or 'offshore→cross' for a run of hours (several spots' hours
+    may overlap). One word when two thirds of the time agree. The speed shows from 10mph up,
+    where it starts to matter."""
+    by_time = {}
+    for h in hs:
+        by_time.setdefault(h["time"], []).append(h["wind_class"])
+    slots = [max(set(c), key=c.count) for _, c in sorted(by_time.items())]
+    common = max(set(slots), key=slots.count)
+    if slots.count(common) >= len(slots) * 2 / 3:
+        word = common
+    else:
+        word = slots[0] if slots[0] == slots[-1] else f"{slots[0]}→{slots[-1]}"
+    mph = sum(h["wind"] for h in hs) / len(hs)
+    return f"{word} {mph:.0f}mph" if mph >= 10 else word
+
+
+def conditions(hs):
+    """'~5ft · offshore' (+ ' · jumbly') for a set of window hours."""
+    out = f"~{rng([h['surf'] for h in hs])}ft · {wind_word(hs)}"
+    if sum("jumbly" in h["misses"] for h in hs) >= len(hs) / 2:
+        out += " · jumbly"
+    return out
+
+
+def span_of(hs):
+    end = max(h["time"] for h in hs) + timedelta(minutes=STEP_MIN)
+    star = " ★" if sum(h["status"] == "good" for h in hs) >= len(hs) / 2 else ""
+    return f"{fmt_hr(min(h['time'] for h in hs))}–{fmt_hr(end)}{star}"
+
+
+def cluster_windows(spot_wins, min_overlap=0.5):
+    """Group windows from different spots that mostly overlap, so spots sharing a time slot
+    share one line. spot_wins: [(name, window)] -> [[(name, window), ...]], earliest first.
+    Two windows join when they overlap by at least min_overlap of the shorter one."""
+    def bounds(w):
+        return w[0]["time"], w[-1]["time"] + timedelta(minutes=STEP_MIN)
+
+    clusters = []  # [start, end, members]
+    for name, w in sorted(spot_wins, key=lambda nw: (bounds(nw[1])[0], -len(nw[1]))):
+        a, b = bounds(w)
+        for c in clusters:
+            ov = (min(b, c[1]) - max(a, c[0])).total_seconds()
+            if ov >= min_overlap * min((b - a).total_seconds(), (c[1] - c[0]).total_seconds()):
+                c[0], c[1] = min(a, c[0]), max(b, c[1])
+                c[2].append((name, w))
+                break
+        else:
+            clusters.append([a, b, [(name, w)]])
+    return [c[2] for c in sorted(clusters, key=lambda c: c[0])]
+
+
+def join_or(names):
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} or {names[-1]}"
+
+
+def pick_best(cfg, entries, wet=None):
+    """(entry, best window) for the best bet, or (None, None). Spots in backup_areas (Santa
+    Cruz, a long drive) only count when nothing else has a window; spots with a water
+    warning only win when nothing else works."""
+    wet = wet or {}
+    backup = set(cfg.get("backup_areas", []))
+    working = [e for e in entries if e[2]]
+    near = [e for e in working if e[0].get("area") not in backup]
+    pool = near or working
+    if not pool:
+        return None, None
+    top = max(pool, key=lambda e: (e[0]["name"] not in wet, text_rank(e)))
+    return top, best_window(top[1])[1]
+
+
+def text_rank(e):
+    """Sort key for the text: rank_value, then the share of clean hours (★ or offshore, not
+    jumbly) in the windows, so a clean spot wins a tie."""
+    hs = [h for w in windows([h for h in e[1] if h["daylight"]]) for h in w]
+    clean = sum((h["status"] == "good" or h.get("wind_class") == "offshore") and "jumbly" not in h["misses"]
+                for h in hs) / len(hs) if hs else 0
+    return rank_value(e[0], e[1], crowd_of(e[3])), clean
+
+
+def crowd_of(text):
+    return text.split(WATER_SEP)[0].partition(" · crowd ")[2] or None
+
+
 def text_message(cfg, pdf_days, per_day, today, url="", water=None):
-    """Group-text version. The first line carries the date ('Fri Dec 11'), which the
-    phone Shortcut checks so a stale report never gets sent. Spots are grouped by area:
-    a blank line and a header per area, the area's swell once, then each working spot on
-    its own line with a bullet per window, best first (see rank_value), then the spots that
-    don't work. A best-bet line under the date names the top spot's best window.
-    water is {day: {spot name: note}} from water_quality; it adds
-    one warning line per area."""
+    """Group-text version, kept short:
+
+    🏄 Surf · Tue Dec 15                         <- the phone Shortcut checks this date
+    Best bet: Kelly's 11:15a–5p · ~6ft · cross 11mph · jumbly
+
+    🌉 SF · 4ft 11s WNW + 3ft 8s WNW · 61°F, 4/3 Matuse · 6'3 Cole
+    • 6:45a–8:30a: Kelly's or VFW · ~5ft · offshore
+    • 11:15a–5p: Kelly's, COB (quiet) or VFW · ~6-7ft · cross 11mph · jumbly
+    Bolinas 6:45a–5p · ~2-3ft · offshore · groveler
+    Skip: Fort Point
+
+    🌲 Santa Cruz: Lane 6:30a–3:45p · ~4-5ft · offshore · 5'11 fish
+
+    Tomorrow: Kelly's or VFW 4:15p–5p · ~5ft · cross
+
+    In the main area, windows from different spots that share a time slot go on one line
+    (cluster_windows), spots best first (rank_value); a spot whose windows cover less of the
+    slot than most shows its own times. one_line spots (Bolinas) and backup_areas (Santa
+    Cruz, best spot only) get one line each. Crowd only shows as '(quiet)' on a spot that is
+    quieter than the others in its slot. water is {day: {spot name: note}} from
+    water_quality."""
     water = water or {}
     short = {sp["name"]: sp.get("short", sp["name"]) for sp in cfg["spots"]}
-
-    def windows_only(text):  # "6:30a–9a (~8ft, ...); 1:15p–3p (...) · crowd low" -> "6:30a–9a, 1:15p–3p (crowd low)"
-        text, _, crowd = text.partition(" · crowd ")
-        out = ", ".join(seg.split(" (")[0] for seg in text.split("; "))
-        return f"{out} (crowd {crowd})" if crowd else out
-
     labels = cfg.get("areas", {})
-    lines = [f"🏄 Surf · {today:%a %b %-d}"]
+    backup = set(cfg.get("backup_areas", []))
     todays = pdf_days.get(today, [])
-    rank = {e[0]["name"]: rank_value(e[0], e[1], e[3].split(WATER_SEP)[0].partition(" · crowd ")[2] or None)
-            for e in todays}
     wet_today = water.get(today, {})
-    # spots with a water warning only win the best bet when nothing else works
-    top = max((e for e in todays if e[2]), default=None,
-              key=lambda e: (e[0]["name"] not in wet_today, rank[e[0]["name"]]))
+
+    def daylight(hs):
+        return [h for h in hs if h["daylight"]]
+
+    lines = [f"🏄 Surf · {today:%a %b %-d}"]
+    top, top_w = pick_best(cfg, todays, wet_today)
     if top:
-        f = window_facts(best_window(top[1])[1])
         wet = " ⚠ water" if top[0]["name"] in wet_today else ""
-        lines.append(f"Best bet: {top[0]['name']} {f['span']}{' ★' if f['star'] else ''}{wet}")
+        lines.append(f"Best bet: {short[top[0]['name']]} {span_of(top_w)} · {conditions(top_w)}{wet}")
     else:
         lines.append("Best bet: nothing workable today")
-    groups = {}  # area -> list of (spot, all_hs, ok, text, data), in spots.json order
-    for entry in todays:
-        groups.setdefault(entry[0].get("area") or entry[0]["name"], []).append(entry)
+
+    groups = {}  # area -> entries, in spots.json order
+    for e in todays:
+        groups.setdefault(e[0].get("area") or e[0]["name"], []).append(e)
+
     for area, entries in groups.items():
-        if area in labels:
-            swell = f"Swell {swell_line(entries[0][1])}"
-            wt = water_temp(entries[0][1])
-            if wt is not None:
-                swell += f" · water {wt}°F, {gear_pick(entries[0][0], entries[0][1])[1]}"
-            lines += ["", labels[area].upper(), swell]
-        wq = {e[0]["name"]: water[today][e[0]["name"]] for e in entries if e[0]["name"] in water.get(today, {})}
+        entries = sorted(entries, key=text_rank, reverse=True)
+        working = [e for e in entries if e[2]]
+        label = labels.get(area, area)
+
+        if area in backup:  # one line: the best spot there, if any
+            if not working:
+                continue
+            e = working[0]
+            w = best_window(e[1])[1]
+            line = f"{label}: {short[e[0]['name']]} {span_of(w)} · {conditions(w)} · {gear_pick(e[0], e[1])[0]}"
+            if top is e:  # going there today: the details that matter on the day
+                suit = gear_pick(e[0], e[1])[1]
+                quiet = high_tide_spans(e[0], e[1]) if crowd_of(e[3]) != "low" else []
+                line += (f" · {suit}" if suit else "") + (f" · quieter {', '.join(quiet)} (high tide)" if quiet else "")
+            lines += ["", line]
+            continue
+
+        main = [e for e in working if not e[0].get("one_line")]
+        head = [label, swell_line(entries[0][1])]
+        wt = water_temp(entries[0][1])
+        if wt is not None:
+            head.append(f"{wt}°F, {gear_pick(entries[0][0], entries[0][1])[1]}")
+        if main:
+            head.append(gear_pick(main[0][0], main[0][1])[0])
+        lines += ["", " · ".join(head)]
+
+        wq = [e[0]["name"] for e in entries if e[0]["name"] in wet_today]
         if wq:
-            names = ", ".join(short[n] for n in wq)
-            lines.append(f"⚠ Water poor at {names} ({next(iter(wq.values()))})")
-        nope = []
-        for spot, all_hs, ok, text, _ in sorted(entries, key=lambda e: -rank[e[0]["name"]]):
-            text = text.split(WATER_SEP)[0]  # the water note gets its own line above
-            if ok:
-                crowd = text.partition(" · crowd ")[2]
-                wins = text_windows([h for h in all_hs if h["daylight"]])
-                board = gear_pick(spot, all_hs)[0]
-                lines += ["", f"✅ {spot['name']}{f' · crowd {crowd}' if crowd else ''} · {board}"]
-                lines += [f"• {w}" for w in wins]
-                quiet = high_tide_spans(spot, all_hs)
-                if quiet:
-                    lines.append(f"• quieter {', '.join(quiet)} (high tide, mid-length)")
-            elif not spot.get("text_only_if_window"):  # those only appear on days they work
-                nope.append(f"— {spot['name']}: {text}")
-        if nope:
-            lines += [""] + nope
+            lines.append(f"⚠ Water poor at {', '.join(short[n] for n in wq)} ({wet_today[wq[0]]})")
+
+        order = {e[0]["name"]: i for i, e in enumerate(main)}
+        crowd = {e[0]["name"]: crowd_of(e[3]) for e in main}
+        hours = {e[0]["name"]: daylight(e[1]) for e in main}
+        spot_wins = [(e[0]["name"], w) for e in main for w in windows(hours[e[0]["name"]])]
+        for members in cluster_windows(spot_wins):
+            hs = [h for _, w in members for h in w]
+            slot = len({h["time"] for h in hs})
+            names = []
+            for name in sorted({n for n, _ in members}, key=order.get):
+                mine = [w for n, w in members if n == name]
+                extra = []
+                if sum(len(w) for w in mine) < 0.8 * slot:  # only part of the slot: give its times
+                    extra += [span_of(w).replace(" ★", "") for w in mine]
+                levels = [CROWD.index(crowd[n]) for n, _ in members if crowd.get(n) in CROWD]
+                if crowd.get(name) == "low" and levels and max(levels) > 0:
+                    extra.append("quiet")
+                names.append(short[name] + (f" ({', '.join(extra)})" if extra else ""))
+            lines.append(f"• {span_of(hs)}: {join_or(names)} · {conditions(hs)}")
+
+        for e in working:
+            if e[0].get("one_line"):
+                w = best_window(e[1])[1]
+                lines.append(f"{short[e[0]['name']]} {span_of(w)} · {conditions(w)} · {gear_pick(e[0], e[1])[0]}")
+
+        skip = [short[e[0]["name"]] for e in entries if not e[2] and not e[0].get("text_only_if_window")]
+        if not working:
+            lines.append("Nothing workable")
+        if skip:
+            lines.append(f"Skip: {', '.join(skip)}")
+
     shown = {e[0]["name"] for e in todays}
-    failed = [f"— {name}: {text}" for name, ok, text in per_day.get(today, []) if name not in shown]
-    if failed:  # spots whose forecast failed
-        lines += [""] + failed
+    failed = [name for name, ok, text in per_day.get(today, []) if name not in shown]
+    if failed:
+        lines += ["", f"No forecast: {', '.join(failed)}"]
+
     tmrw = today + timedelta(days=1)
-    if tmrw in per_day:
+    if tmrw in pdf_days:
         wet = water.get(tmrw, {})
-        good = [f"• {short.get(n, n)} {windows_only(t)}{' ⚠ water' if n in wet else ''}"
-                for n, ok, t in per_day[tmrw] if ok]
-        lines += ["", f"Tomorrow ({tmrw:%a})"] + (good or ["• nothing workable"])
+        e, w = pick_best(cfg, pdf_days[tmrw], wet)
+        if e:
+            a, b = w[0]["time"], w[-1]["time"]
+            others = []  # same area, a window over much the same slot
+            for o in sorted(pdf_days[tmrw], key=text_rank, reverse=True):
+                if o is e or not o[2] or o[0].get("area") != e[0].get("area") or o[0].get("one_line"):
+                    continue
+                for ow in windows(daylight(o[1])):
+                    ov = len([h for h in ow if a <= h["time"] <= b])
+                    if ov >= 0.5 * max(len(ow), len(w)):
+                        others.append(short[o[0]["name"]])
+                        break
+            names = join_or([short[e[0]["name"]]] + others)
+            lines += ["", f"Tomorrow: {names} {span_of(w)} · {conditions(w)}{' ⚠ water' if e[0]['name'] in wet else ''}"]
+        else:
+            lines += ["", "Tomorrow: nothing workable"]
     if url:
         lines += ["", f"Charts: {url}"]
     return "\n".join(lines)
