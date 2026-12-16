@@ -57,3 +57,5 @@ You said: Here's my surf log for today. I surfed I started at Kelly's at 3 o'clo
 Size: lots of really fun waves on a longer period; got pretty sizable toward the end.
 Gear: 6'3 Cole (Batmobile). 4/3 Matuse, quite warm.
 Also surfed: drifted from Kelly's all the way down to the end of VFW. A particularly consistent sandbar just south of Kelly's.
+Conditions: surf about 7ft, swell 4.7ft 11s from 294° WNW + 1.6ft 10s from 192° SSW, tide 3.9→2.6ft falling (0.8ft an hour), wind 6mph cross gusting 10, water 62°F; rules said workable (on the big side, no swell from the preferred direction, tide a bit high).
+Data: spot=kellys rating=fun surf=6.9-6.9 swell_ft=4.7 period=11 swell_dir=NW swell_deg=294 swell2_ft=1.6 swell2_period=10 swell2_dir=S swell2_deg=192 tide=3.9-2.6 tide_rate=0.8 wind=6 gust=10 wind_class=cross water_f=62 verdict=ok fails= misses=on_the_big_side,no_swell_from_the_preferred_direction,tide_a_bit_high

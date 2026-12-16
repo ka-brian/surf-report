@@ -1,6 +1,6 @@
 # Swell angles
 
-What swell directions have gone with good and bad sessions, from the surf log. Updated Dec 14, 2026 from 5 rated sessions. It only describes the log: nothing here changes the report's rules.
+What swell directions have gone with good and bad sessions, from the surf log. Updated Dec 15, 2026 from 6 rated sessions. It only describes the log: nothing here changes the report's rules.
 
 Directions are where the swell comes FROM, in degrees, the way Surfline lists them: 180° S · 202° SSW · 225° SW · 248° WSW · 270° W · 292° WNW · 315° NW. Primary is the biggest swell in the middle of the session, secondary the next biggest. These come from the Open-Meteo forecast for those hours, so they can differ a little from Surfline's numbers.
 
@@ -16,6 +16,15 @@ Directions are where the swell comes FROM, in degrees, the way Surfline lists th
 | Fri Dec 11 | not fun | 5.6ft 10s 282° WNW | 2.5ft 9s 292° WNW | ~8ft |
 | Sat Dec 12 | fun | 6.0ft 8s 292° WNW | 1.6ft 14s 258° WSW | ~7ft |
 | Mon Dec 14 | ok | 3.5ft 10s 293° WNW | 1.3ft 9s 202° SSW | ~5ft |
+
+## Kelly's
+
+- **Fun** (1 session): primary 294° (WNW) at 11s, secondary 192° (SSW) at 10s, 1.6ft.
+- **The rules want:** a swell from 170–240° (S to WSW) of at least 2ft for a ★.
+
+| Date | How it was | Primary | Secondary | Surf |
+|---|---|---|---|---|
+| Tue Dec 15 | fun | 4.7ft 11s 294° WNW | 1.6ft 10s 192° SSW | ~7ft |
 
 ## Central Ocean Beach
 
