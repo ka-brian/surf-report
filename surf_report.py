@@ -44,7 +44,7 @@ def fetch_marine(lat, lon, days, past_days=0):
         "past_days": past_days,
         "length_unit": "imperial",
         "hourly": ",".join([
-            "swell_wave_height", "swell_wave_period", "swell_wave_direction",
+            "swell_wave_height", "swell_wave_period", "swell_wave_peak_period", "swell_wave_direction",
             "secondary_swell_wave_height", "secondary_swell_wave_period",
             "secondary_swell_wave_direction", "sea_level_height_msl",
             "wind_wave_height", "wind_wave_period", "wind_wave_direction",
@@ -340,13 +340,20 @@ def build_hours(spot, days, past_days=0):
             sw = {key: lerp(m[key][i], m[key][i2], f) for key in (
                 "swell_wave_height", "swell_wave_period",
                 "secondary_swell_wave_height", "secondary_swell_wave_period")}
+            # Rules and labels use the main swell's PEAK period, the number Surfline and the
+            # buoys show; Open-Meteo's swell_wave_period is a mean that runs ~3s shorter
+            # (2026-12-13 8am: 8s here vs 11-12s at the SF buoy; 2026-12-16: 10s vs Surfline 13s).
+            # The surf estimate keeps the mean period, since every exposure was calibrated on it.
+            pk = m.get("swell_wave_peak_period")
+            peak = lerp(pk[i], pk[i2], f) if pk else None
+            main_p = peak or sw["swell_wave_period"]
             swells = []
             for pre in ("", "secondary_"):
                 sh, sp_ = (lerp(m[f"{pre}swell_wave_{k}"][i], m[f"{pre}swell_wave_{k}"][i2], f)
                            for k in ("height", "period"))
                 sd = alerp(m[f"{pre}swell_wave_direction"][i], m[f"{pre}swell_wave_direction"][i2], f)
                 if sh and sp_ and sd is not None:
-                    swells.append({"h": sh, "p": sp_, "dir": sd})
+                    swells.append({"h": sh, "p": main_p if pre == "" else sp_, "dir": sd})
             ww = {k: lerp(m[f"wind_wave_{k}"][i], m[f"wind_wave_{k}"][i2], f) for k in ("height", "period")}
             ww["dir"] = alerp(m["wind_wave_direction"][i], m["wind_wave_direction"][i2], f)
             tide = tide_fn(t)
@@ -356,7 +363,7 @@ def build_hours(spot, days, past_days=0):
                 "surf": est_surf(sw["swell_wave_height"], sw["swell_wave_period"],
                                  sw["secondary_swell_wave_height"], sw["secondary_swell_wave_period"],
                                  spot["size"]["exposure"]),
-                "swell_h": sw["swell_wave_height"], "swell_p": sw["swell_wave_period"],
+                "swell_h": sw["swell_wave_height"], "swell_p": main_p,
                 "swell_dir": alerp(m["swell_wave_direction"][i], m["swell_wave_direction"][i2], f) or 0,
                 "wind": lerp(wh["wind_speed_10m"][j], wh["wind_speed_10m"][j2], f),
                 "wind_dir": alerp(wh["wind_direction_10m"][j], wh["wind_direction_10m"][j2], f),
