@@ -41,10 +41,10 @@
         "gust_soft_mph": 25,
         "gust_spread_mph": 12
       },
-      "notes": "Prefers a dropping, lower tide; high tide bogs it down. Sensitive to period. Max ~7-9ft Surfline (8-10 is too big); comfortable up to ~5-7. Exposure calibrated 2026-12-07: 7ft@11s W = Surfline 8-12. Short-period swell stacked on the main swell makes it jumbly (2026-12-11 2pm: 5ft 10s + 4ft 6s, good wind, decent but jumbly). 2026-12-11 1-2:30pm on a 5.0-3.1ft tide: waves not really breaking, so max tide lowered to 4ft. 2026-12-12 4-5:20pm on a 1.8-0.3ft tide: about 5-7ft, 8s, jumbly but clean for a while and fun, so on a low tide the short-period size limit is 7.5ft.",
+      "notes": "Prefers a dropping, lower tide; high tide bogs it down. Sensitive to period. Max ~7-9ft Surfline (8-10 is too big); comfortable up to ~5-7. Exposure calibrated 2026-12-07: 7ft@11s W = Surfline 8-12. Short-period swell stacked on the main swell makes it jumbly (2026-12-11 2pm: 5ft 10s + 4ft 6s, good wind, decent but jumbly). 2026-12-11 1-2:30pm on a 5.0-3.1ft tide: waves not really breaking, so max tide lowered to 4ft. 2026-12-12 4-5:20pm on a 1.8-0.3ft tide: about 5-7ft, 8s, jumbly but clean for a while and fun, so on a low tide the short-period size limit is 7.5ft. 2026-12-16: short-period limit raised from 5 to 6.5ft (fun Central OB sessions at about 6ft 8-9s on Dec 13 and 14; Surfline fair to good on Dec 16 while this report estimated about 6ft at just under 10s).",
       "period": {
         "short_below_s": 10,
-        "short_max_ft": 5,
+        "short_max_ft": 6.5,
         "low_tide_ft": 2.5,
         "low_tide_max_ft": 7.5
       },
@@ -99,10 +99,10 @@
         "gust_soft_mph": 25,
         "gust_spread_mph": 12
       },
-      "notes": "The northernmost peak of Ocean Beach, at Kelly's Cove. Said to work mostly on south swells, and some days it is packed while nobody surfs VFW; not confirmed yet, which the log is meant to test. For now it only differs from VFW by wanting a south swell (170-240, at least 2ft) for a star. Everything else is copied from VFW until the log says otherwise.",
+      "notes": "The northernmost peak of Ocean Beach, at Kelly's Cove. Said to work mostly on south swells, and some days it is packed while nobody surfs VFW; not confirmed yet, which the log is meant to test. For now it only differs from VFW by wanting a south swell (170-240, at least 2ft) for a star. Everything else is copied from VFW until the log says otherwise. 2026-12-16: short-period limit raised from 5 to 6.5ft along with VFW.",
       "period": {
         "short_below_s": 10,
-        "short_max_ft": 5
+        "short_max_ft": 6.5
       },
       "mixed_swell": {
         "min_ft": 2,
@@ -159,10 +159,10 @@
         "gust_soft_mph": 25,
         "gust_spread_mph": 12
       },
-      "notes": "Like North Ocean Beach but a bit bigger (2026-12-13: about 5-7ft at Central while most of the beach was 4-6), with a much longer, punishing paddle out and often strong current. Many people rate it better than North OB on classic days. Exposure is a first guess, 1.4 against North OB's 1.2; check it against Surfline. Other rules copied from North OB until the log says otherwise.",
+      "notes": "Like North Ocean Beach but a bit bigger (2026-12-13: about 5-7ft at Central while most of the beach was 4-6), with a much longer, punishing paddle out and often strong current. Many people rate it better than North OB on classic days. Exposure is a first guess, 1.4 against North OB's 1.2; check it against Surfline. Other rules copied from North OB until the log says otherwise. 2026-12-16: short-period limit raised from 5 to 6.5ft (fun sessions at 6.1ft 8s on Dec 13 and 5.8ft 9s on Dec 14).",
       "period": {
         "short_below_s": 10,
-        "short_max_ft": 5
+        "short_max_ft": 6.5
       },
       "mixed_swell": {
         "min_ft": 2,
