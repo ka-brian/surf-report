@@ -738,19 +738,25 @@ def span_of(hs):
     return f"{fmt_hr(min(h['time'] for h in hs))}–{fmt_hr(end)}{star}"
 
 
-def cluster_windows(spot_wins, min_overlap=0.5):
+def cluster_windows(spot_wins, min_overlap=0.5, max_size_gap_ft=2):
     """Group windows from different spots that mostly overlap, so spots sharing a time slot
     share one line. spot_wins: [(name, window)] -> [[(name, window), ...]], earliest first.
-    Two windows join when they overlap by at least min_overlap of the shorter one."""
+    Two windows join when they overlap by at least min_overlap of the shorter one and their
+    average surf is within max_size_gap_ft (so a 2ft Fort Point doesn't share a line with
+    7ft Ocean Beach)."""
     def bounds(w):
         return w[0]["time"], w[-1]["time"] + timedelta(minutes=STEP_MIN)
+
+    def avg(w):
+        return sum(h["surf"] for h in w) / len(w)
 
     clusters = []  # [start, end, members]
     for name, w in sorted(spot_wins, key=lambda nw: (bounds(nw[1])[0], -len(nw[1]))):
         a, b = bounds(w)
         for c in clusters:
             ov = (min(b, c[1]) - max(a, c[0])).total_seconds()
-            if ov >= min_overlap * min((b - a).total_seconds(), (c[1] - c[0]).total_seconds()):
+            size_ok = abs(avg(w) - avg([h for _, cw in c[2] for h in cw])) <= max_size_gap_ft
+            if size_ok and ov >= min_overlap * min((b - a).total_seconds(), (c[1] - c[0]).total_seconds()):
                 c[0], c[1] = min(a, c[0]), max(b, c[1])
                 c[2].append((name, w))
                 break
